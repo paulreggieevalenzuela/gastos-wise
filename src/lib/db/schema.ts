@@ -221,6 +221,23 @@ export const recurringTransactions = pgTable(
   }),
 );
 
+/**
+ * Fixed-window counters for abuse protection (login attempts, sign-ups,
+ * reset emails). Stored in Postgres so limits hold across serverless
+ * instances without needing Redis. Rows expire by `reset_at`.
+ */
+export const rateLimits = pgTable(
+  "rate_limits",
+  {
+    key: text("key").primaryKey(),
+    count: integer("count").notNull(),
+    resetAt: timestamp("reset_at").notNull(),
+  },
+  (table) => ({
+    resetAtIdx: index("rate_limits_reset_at_idx").on(table.resetAt),
+  }),
+);
+
 // -- Relations (used by db.query.* for convenient nested reads) --------
 
 export const usersRelations = relations(users, ({ many }) => ({

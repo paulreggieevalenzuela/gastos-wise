@@ -11,6 +11,9 @@ import { CategoryBreakdown } from "@/components/dashboard/category-breakdown";
 import { MonthlyTrendChart } from "@/components/charts/monthly-trend-chart";
 import { TransactionRow } from "@/components/transactions/transaction-row";
 import { WalletMiniCard } from "@/components/accounts/wallet-mini-card";
+import { SavingsAlert } from "@/components/dashboard/savings-alert";
+import { GettingStarted } from "@/components/dashboard/getting-started";
+import { getGettingStartedStatus } from "@/lib/services/getting-started";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Button } from "@/components/ui/button";
@@ -31,7 +34,10 @@ export default async function DashboardPage() {
   // dashboard render already includes the starter wallet and categories.
   if (user && !user.starterDataAppliedAt) await applyStarterDataSafely(user.id);
   const currency = user?.currency ?? "PHP";
-  const summary = await getDashboardSummary(session!.userId);
+  const [summary, gettingStarted] = await Promise.all([
+    getDashboardSummary(session!.userId),
+    getGettingStartedStatus(session!.userId),
+  ]);
 
   const monthLabel = new Intl.DateTimeFormat("en-PH", { month: "long", year: "numeric" }).format(new Date());
 
@@ -43,6 +49,15 @@ export default async function DashboardPage() {
           <h1 className="text-2xl font-extrabold text-ink sm:text-3xl">Your money this month</h1>
         </div>
       </div>
+
+      <GettingStarted status={gettingStarted} />
+
+      <SavingsAlert
+        total={summary.totalBalance}
+        income={summary.income}
+        expense={summary.expense}
+        currency={currency}
+      />
 
       <div className="grid gap-4 lg:grid-cols-5">
         <div className="lg:col-span-2">

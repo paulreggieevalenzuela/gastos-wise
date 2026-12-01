@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { AvatarMenu } from "@/components/layout/avatar-menu";
 import { Logo } from "@/components/layout/logo";
+import { AmountsToggle } from "@/components/privacy/amounts-visibility";
 
 function greeting(): string {
   const hour = new Date().getHours();
@@ -29,7 +30,10 @@ export function Topbar({ name, email }: { name: string; email?: string }) {
             <p className="truncate text-[15px] font-bold text-ink">{name}</p>
           </div>
         </div>
-        <AvatarMenu name={name} email={email} />
+        <div className="flex shrink-0 items-center gap-1.5">
+          <AmountsToggle className="h-10 w-10 text-ink-muted hover:bg-surface-raised hover:text-ink" />
+          <AvatarMenu name={name} email={email} />
+        </div>
       </div>
     </header>
   );

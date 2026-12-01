@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api-client";
 import type { ApiTransaction } from "@/types/api";
 import type { TransactionFormPayload, TransactionUpdatePayload } from "@/types/forms";
@@ -30,6 +30,8 @@ export function useTransactions(params: TransactionListParams) {
       api.get<{ items: ApiTransaction[]; total: number; page: number; pageSize: number }>(
         `/api/v1/transactions?${query}`,
       ),
+    // Keep showing the current list while the next search/page loads.
+    placeholderData: keepPreviousData,
   });
 }
 
@@ -60,6 +62,17 @@ export function useDeleteTransaction() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (id: string) => api.delete(`/api/v1/transactions/${id}`),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: KEY });
+      qc.invalidateQueries({ queryKey: ["accounts"] });
+    },
+  });
+}
+
+export function useBulkDeleteTransactions() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (ids: string[]) => api.post<{ deleted: number }>("/api/v1/transactions/bulk-delete", { ids }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: KEY });
       qc.invalidateQueries({ queryKey: ["accounts"] });

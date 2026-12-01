@@ -81,13 +81,13 @@ export function SpendingMeter({
       <div className="mt-5 flex items-end justify-between gap-3">
         <div>
           <p className="text-[11px] font-semibold text-ink-faint">{over ? "Over by" : "Available this month"}</p>
-          <p className={`font-tabular text-xl font-extrabold tracking-tight ${over ? "text-negative" : "text-positive"}`}>
+          <p className={`gw-amount font-tabular text-xl font-extrabold tracking-tight ${over ? "text-negative" : "text-positive"}`}>
             {formatMoney(Math.abs(available), currency)}
           </p>
         </div>
         <div className="text-right">
           <p className="text-[11px] font-semibold text-ink-faint">Spending limit</p>
-          <p className="font-tabular text-xl font-extrabold tracking-tight text-ink">{formatMoney(limit, currency)}</p>
+          <p className="gw-amount font-tabular text-xl font-extrabold tracking-tight text-ink">{formatMoney(limit, currency)}</p>
         </div>
       </div>
     </Card>

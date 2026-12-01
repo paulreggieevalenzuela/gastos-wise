@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Logo } from "@/components/layout/logo";
+import { cn } from "@/lib/utils";
 
 const TAGLINE = "Your money, mapped.";
 
@@ -16,7 +17,7 @@ const TAGLINE = "Your money, mapped.";
  * segment actually finishes, the same trick used by top-of-page progress
  * bars like GitHub's or YouTube's.
  */
-export function LoadingScreen() {
+export function LoadingScreen({ variant = "fullscreen" }: { variant?: "fullscreen" | "inline" }) {
   const [progress, setProgress] = useState(6);
   const [showTagline, setShowTagline] = useState(false);
 
@@ -47,7 +48,15 @@ export function LoadingScreen() {
     <div
       role="status"
       aria-live="polite"
-      className="fixed inset-0 z-50 flex flex-col items-center justify-center gap-6 bg-bg"
+      className={cn(
+        "flex flex-col items-center justify-center gap-6",
+        variant === "fullscreen"
+          ? "fixed inset-0 z-50 bg-bg"
+          : // Inside the app shell (header + bottom nav stay put). Pages animate in
+            // with a transform, which would trap a `fixed` overlay at the top of
+            // the content — so this one is in-flow and fills the visible area.
+            "min-h-[calc(100dvh-15rem)] md:min-h-[calc(100dvh-9rem)]",
+      )}
     >
       <div className="flex flex-col items-center gap-4">
         <Logo />

@@ -1,4 +1,5 @@
 import { InstitutionIcon } from "@/components/accounts/institution-icon";
+import { BalanceTag, displayBalance } from "@/components/accounts/balance-tag";
 import { getInstitution } from "@/lib/institutions";
 import { cn, formatMoney } from "@/lib/utils";
 import type { AccountType } from "@/types/api";
@@ -44,8 +45,13 @@ export function WalletMiniCard({
         </span>
       </div>
       <div className="relative">
-        <p className="truncate text-xs font-semibold opacity-85">{name}</p>
-        <p className="font-tabular truncate text-lg font-extrabold tracking-tight">{formatMoney(balance, currency)}</p>
+        <p className="flex items-center gap-1.5 text-xs font-semibold">
+          <span className="truncate opacity-85">{name}</span>
+          <BalanceTag type={type} balance={balance} className="shrink-0" />
+        </p>
+        <p className="gw-amount font-tabular truncate text-lg font-extrabold tracking-tight">
+          {formatMoney(displayBalance(type, balance), currency)}
+        </p>
       </div>
     </div>
   );

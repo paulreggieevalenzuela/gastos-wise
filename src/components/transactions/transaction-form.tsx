@@ -7,6 +7,8 @@ import { useCreateTransaction, useUpdateTransaction } from "@/hooks/use-transact
 import { Button } from "@/components/ui/button";
 import { Input, Label, Textarea, FieldError } from "@/components/ui/input";
 import { InstitutionIcon } from "@/components/accounts/institution-icon";
+import { OverdraftWarning, projectSavings } from "@/components/transactions/overdraft-warning";
+import { defaultWalletId, rememberWallet } from "@/lib/last-wallet";
 import { getCategoryColorClasses } from "@/lib/category-colors";
 import { getCategoryIcon } from "@/lib/icons";
 import { cn } from "@/lib/utils";
@@ -117,8 +119,12 @@ export function TransactionForm({
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
+  // New expenses only: an edit's old amount is already in Savings.
+  const selectedAccount = accounts?.find((a) => a.id === accountId);
+  const overdraftAfter = isEdit ? null : projectSavings(accounts, type, Number(amount) || null);
+
   useEffect(() => {
-    if (!accountId && accounts?.[0]) setAccountId(accounts[0].id);
+    if (!accountId && accounts?.[0]) setAccountId(defaultWalletId(accounts) ?? accounts[0].id);
   }, [accounts, accountId]);
 
   const relevantCategories = useMemo(
@@ -178,6 +184,7 @@ export function TransactionForm({
             ? { type, ...basePayload, transferAccountId }
             : { type, ...basePayload, categoryId },
         );
+        rememberWallet(accountId);
       }
       onDone();
     } catch (err) {
@@ -319,12 +326,22 @@ export function TransactionForm({
 
       <FieldError>{error ?? undefined}</FieldError>
 
+      {overdraftAfter !== null && (
+        <OverdraftWarning after={overdraftAfter} currency={selectedAccount?.currency ?? "PHP"} />
+      )}
+
       <div className="grid grid-cols-2 gap-2 pt-1">
         <Button type="button" variant="secondary" onClick={onDone}>
           Cancel
         </Button>
         <Button type="submit" disabled={submitting}>
-          {submitting ? "Saving…" : isEdit ? "Save changes" : `Save ${type.toLowerCase()}`}
+          {submitting
+            ? "Saving…"
+            : isEdit
+              ? "Save changes"
+              : overdraftAfter !== null
+                ? "Save anyway"
+                : `Save ${type.toLowerCase()}`}
         </Button>
       </div>
     </form>

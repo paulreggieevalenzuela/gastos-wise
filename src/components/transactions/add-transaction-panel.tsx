@@ -10,9 +10,16 @@ import { cn } from "@/lib/utils";
  * What the "+" button opens: Quick add (type or speak a phrase) first,
  * with the full form one tap away — prefilled from whatever was typed.
  */
-export function AddTransactionPanel({ onDone }: { onDone: () => void }) {
-  const [mode, setMode] = useState<"quick" | "form">("quick");
-  const [initial, setInitial] = useState<TransactionFormInitial | undefined>(undefined);
+export function AddTransactionPanel({
+  onDone,
+  prefill,
+}: {
+  onDone: () => void;
+  /** Opens straight on the full form with these values (e.g. "Log income" for a wallet). */
+  prefill?: TransactionFormInitial;
+}) {
+  const [mode, setMode] = useState<"quick" | "form">(prefill ? "form" : "quick");
+  const [initial, setInitial] = useState<TransactionFormInitial | undefined>(prefill);
 
   return (
     <div className="space-y-4">

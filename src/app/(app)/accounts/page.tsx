@@ -10,7 +10,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { WalletStack } from "@/components/accounts/wallet-stack";
 import { ConfirmDialog, type ConfirmRequest } from "@/components/ui/confirm-dialog";
 import { Landmark, Plus } from "lucide-react";
-import { formatMoney } from "@/lib/utils";
+import { cn, formatMoney } from "@/lib/utils";
 import type { ApiAccount } from "@/types/api";
 
 export default function AccountsPage() {
@@ -56,11 +56,11 @@ export default function AccountsPage() {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <p className="text-sm font-bold text-accent">Wallets</p>
-          <h1 className="text-2xl font-extrabold text-ink sm:text-3xl">
-            <span className="font-tabular">{formatMoney(total, currency)}</span>
+          <h1 className={cn("text-2xl font-extrabold sm:text-3xl", total < 0 ? "text-negative" : "text-ink")}>
+            <span className="gw-amount font-tabular">{formatMoney(total, currency)}</span>
           </h1>
           <p className="text-xs font-medium text-ink-faint">
-            Across {active.length} active {active.length === 1 ? "wallet" : "wallets"}
+            Savings · all {active.length} active {active.length === 1 ? "wallet" : "wallets"} added together
           </p>
         </div>
         <Button onClick={() => setModalOpen(true)}>

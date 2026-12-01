@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { and, eq, isNull } from "drizzle-orm";
 import { db } from "@/lib/db/client";
 import * as schema from "@/lib/db/schema";
@@ -7,6 +8,7 @@ import { hashPassword, verifyPassword } from "@/lib/auth/password";
 import { generateToken, hashToken } from "@/lib/auth/tokens";
 import { sendEmail } from "@/lib/email/client";
 import { verifyEmailTemplate, resetPasswordTemplate } from "@/lib/email/templates";
+import { NotFoundError } from "@/lib/api/handler";
 import { ConflictError } from "@/lib/api/handler";
 import { applyStarterData } from "@/lib/services/onboarding";
 
@@ -37,9 +39,14 @@ export async function authenticateUser(identifier: string, password: string): Pr
   return { status: "ok", user };
 }
 
-export async function getUserById(id: string) {
+/**
+ * Deduplicated per request: the root layout, the app layout and pages all
+ * ask for the user — one database round-trip instead of three, which is
+ * most of what you wait for when the app opens.
+ */
+export const getUserById = cache(async (id: string) => {
   return db.query.users.findFirst({ where: (u, { eq }) => eq(u.id, id) });
-}
+});
 
 export interface RegisterInput {
   username: string;
@@ -192,4 +199,17 @@ export async function resetPassword(token: string, newPassword: string): Promise
     .where(and(eq(schema.passwordResetTokens.userId, record.userId), isNull(schema.passwordResetTokens.usedAt)));
 
   return { status: "ok" };
+}
+
+/**
+ * Permanently deletes an account and everything in it (wallets,
+ * transactions, categories, budgets, tokens — all cascade from users).
+ * Requires the current password so a borrowed unlocked phone can't do it.
+ */
+export async function deleteAccount(userId: string, password: string): Promise<"deleted" | "wrong_password"> {
+  const user = await db.query.users.findFirst({ where: (u, { eq: eqOp }) => eqOp(u.id, userId) });
+  if (!user) throw new NotFoundError("Account not found");
+  if (!(await verifyPassword(password, user.passwordHash))) return "wrong_password";
+  await db.delete(schema.users).where(eq(schema.users.id, userId));
+  return "deleted";
 }

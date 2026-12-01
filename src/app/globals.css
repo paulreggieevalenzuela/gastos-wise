@@ -112,6 +112,16 @@ select.gw-select {
   bottom: max(env(safe-area-inset-bottom), 0.75rem);
 }
 
+/* Floating action bars sit just above the phone's bottom nav. */
+.above-nav {
+  bottom: calc(max(env(safe-area-inset-bottom), 0.75rem) + 5.25rem);
+}
+@media (min-width: 768px) {
+  .above-nav {
+    bottom: 1.5rem;
+  }
+}
+
 /* Hide horizontal scrollbars on swipeable rows (account cards). */
 .no-scrollbar {
   scrollbar-width: none;
@@ -387,5 +397,22 @@ select.gw-select {
     opacity: 1 !important;
     transform: none !important;
     transition: none !important;
+  }
+}
+
+/* Hide amounts (src/components/privacy/amounts-visibility.tsx): money values
+   carry .gw-amount and blur when <html data-amounts="hidden">. The blur
+   scales with the text so big balances are as unreadable as small ones. */
+.gw-amount {
+  transition: filter 0.25s ease;
+}
+html[data-amounts="hidden"] .gw-amount {
+  filter: blur(0.34em);
+  -webkit-user-select: none;
+  user-select: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .gw-amount {
+    transition: none;
   }
 }

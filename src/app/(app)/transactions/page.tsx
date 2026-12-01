@@ -1,9 +1,9 @@
 "use client";
 
-import { Suspense, useMemo, useState } from "react";
+import { Suspense, useEffect, useMemo, useState } from "react";
 import { useAccounts } from "@/hooks/use-accounts";
 import { useCategories } from "@/hooks/use-categories";
-import { useDeleteTransaction, useTransactions } from "@/hooks/use-transactions";
+import { useBulkDeleteTransactions, useDeleteTransaction, useTransactions } from "@/hooks/use-transactions";
 import { TransactionRow } from "@/components/transactions/transaction-row";
 import { TransactionForm } from "@/components/transactions/transaction-form";
 import { useAddTransaction } from "@/components/transactions/add-transaction-provider";
@@ -17,7 +17,7 @@ import { Modal } from "@/components/ui/modal";
 import { EmptyState } from "@/components/ui/empty-state";
 import type { ApiTransaction } from "@/types/api";
 import { ConfirmDialog, type ConfirmRequest } from "@/components/ui/confirm-dialog";
-import { Layers, Plus, Receipt, Tags } from "lucide-react";
+import { CheckSquare, Layers, Loader2, Plus, Receipt, Search, SearchX, Tags, Trash2, X } from "lucide-react";
 import { cn, formatMoney, formatRelativeDay } from "@/lib/utils";
 
 const TYPE_FILTERS = [
@@ -32,17 +32,110 @@ function TransactionsPageInner() {
   const [accountId, setAccountId] = useState("");
   const [categoryId, setCategoryId] = useState("");
   const [page, setPage] = useState(1);
+  // What's typed vs. what's searched: wait for a short pause in typing.
+  const [searchInput, setSearchInput] = useState("");
+  const [search, setSearch] = useState("");
   const openAddTransaction = useAddTransaction();
   const [editing, setEditing] = useState<ApiTransaction | null>(null);
   const [confirm, setConfirm] = useState<ConfirmRequest | null>(null);
 
   const { data: accounts } = useAccounts();
   const { data: categories } = useCategories();
-  const { data, isLoading } = useTransactions({ type, accountId, categoryId, page, pageSize: 20 });
+  const { data, isLoading, isFetching } = useTransactions({
+    type,
+    accountId,
+    categoryId,
+    search,
+    page,
+    pageSize: 20,
+  });
+
+  useEffect(() => {
+    const next = searchInput.trim();
+    if (next === search) return;
+    const timer = setTimeout(() => {
+      setSearch(next);
+      setPage(1);
+      setSelected(new Map());
+    }, 300);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchInput]);
+
+  function clearSearch() {
+    setSearchInput("");
+    setSearch("");
+    setPage(1);
+  }
   const deleteMutation = useDeleteTransaction();
+  const bulkDelete = useBulkDeleteTransactions();
+
+  // Selection mode for deleting several at once. Kept as a Map so the
+  // confirmation can describe what's selected, even across pages.
+  const [selecting, setSelecting] = useState(false);
+  const [selected, setSelected] = useState<Map<string, ApiTransaction>>(new Map());
+
+  function stopSelecting() {
+    setSelecting(false);
+    setSelected(new Map());
+  }
+
+  function toggle(t: ApiTransaction) {
+    setSelected((prev) => {
+      const next = new Map(prev);
+      if (next.has(t.id)) next.delete(t.id);
+      else next.set(t.id, t);
+      return next;
+    });
+  }
+
+  const pageItems = data?.items ?? [];
+  const allOnPageSelected = pageItems.length > 0 && pageItems.every((t) => selected.has(t.id));
+
+  function toggleAllOnPage() {
+    setSelected((prev) => {
+      const next = new Map(prev);
+      if (allOnPageSelected) pageItems.forEach((t) => next.delete(t.id));
+      else pageItems.forEach((t) => next.set(t.id, t));
+      return next;
+    });
+  }
+
+  function confirmDeleteSelected() {
+    const items = Array.from(selected.values());
+    if (items.length === 0) return;
+    const label = (t: ApiTransaction) => t.merchant || t.description || t.category?.name || "Transaction";
+    const shown = items.slice(0, 5);
+    setConfirm({
+      title: `Delete ${items.length} ${items.length === 1 ? "transaction" : "transactions"}?`,
+      description: (
+        <>
+          <span className="mb-2 block space-y-0.5">
+            {shown.map((t) => (
+              <span key={t.id} className="flex justify-between gap-3 text-ink">
+                <span className="truncate font-semibold">{label(t)}</span>
+                <span className="font-tabular shrink-0 font-semibold">
+                  {t.type === "EXPENSE" ? "−" : t.type === "INCOME" ? "+" : ""}
+                  {formatMoney(Number(t.amount), t.currency)}
+                </span>
+              </span>
+            ))}
+            {items.length > shown.length && (
+              <span className="block text-ink-faint">and {items.length - shown.length} more</span>
+            )}
+          </span>
+          Your wallet balances will be updated. This can&rsquo;t be undone.
+        </>
+      ),
+      confirmLabel: `Delete ${items.length}`,
+      onConfirm: async () => {
+        await bulkDelete.mutateAsync(items.map((t) => t.id));
+        stopSelecting();
+      },
+    });
+  }
 
   const totalPages = data ? Math.max(1, Math.ceil(data.total / data.pageSize)) : 1;
-
 
   const filterOptions = useMemo(
     () => ({
@@ -71,12 +164,76 @@ function TransactionsPageInner() {
           <p className="text-sm font-bold text-accent">Activity</p>
           <h1 className="text-2xl font-extrabold text-ink sm:text-3xl">Transactions</h1>
         </div>
-        <Button onClick={openAddTransaction} className="hidden sm:inline-flex">
-          <Plus size={18} /> Add transaction
-        </Button>
+        <div className="flex items-center gap-2">
+          {pageItems.length > 0 &&
+            (selecting ? (
+              <Button variant="secondary" size="sm" onClick={stopSelecting}>
+                <X size={15} /> Done
+              </Button>
+            ) : (
+              <Button variant="secondary" size="sm" onClick={() => setSelecting(true)}>
+                <CheckSquare size={15} /> Select
+              </Button>
+            ))}
+          <Button onClick={() => openAddTransaction()} className="hidden sm:inline-flex">
+            <Plus size={18} /> Add transaction
+          </Button>
+        </div>
       </div>
 
+      {selecting && (
+        <div className="gw-fade flex items-center justify-between gap-3 rounded-2xl bg-accent-soft px-4 py-2.5 text-sm font-semibold text-ink">
+          <span>{selected.size === 0 ? "Tap transactions to select them" : `${selected.size} selected`}</span>
+          <button type="button" onClick={toggleAllOnPage} className="font-bold text-accent hover:underline">
+            {allOnPageSelected ? "Unselect page" : "Select all on page"}
+          </button>
+        </div>
+      )}
+
       <div className="space-y-2.5">
+        <form
+          role="search"
+          onSubmit={(e) => {
+            e.preventDefault();
+            (document.activeElement as HTMLElement | null)?.blur();
+          }}
+          className="flex h-12 items-center gap-2.5 rounded-2xl border border-border bg-surface px-3.5 shadow-card transition-[border-color,box-shadow] focus-within:border-accent focus-within:ring-4 focus-within:ring-accent/15"
+        >
+          {isFetching && search ? (
+            <Loader2 size={18} className="shrink-0 animate-spin text-ink-faint" aria-hidden />
+          ) : (
+            <Search size={18} className="shrink-0 text-ink-faint" aria-hidden />
+          )}
+          <input
+            type="search"
+            value={searchInput}
+            onChange={(e) => setSearchInput(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Escape" && searchInput) {
+                e.stopPropagation();
+                clearSearch();
+              }
+            }}
+            placeholder="Search merchant, wallet, amount…"
+            aria-label="Search transactions"
+            enterKeyHint="search"
+            autoComplete="off"
+            autoCorrect="off"
+            spellCheck={false}
+            maxLength={120}
+            className="h-full min-w-0 flex-1 bg-transparent text-base text-ink placeholder:text-ink-faint focus:outline-none sm:text-sm [&::-webkit-search-cancel-button]:hidden"
+          />
+          {searchInput && (
+            <button
+              type="button"
+              onClick={clearSearch}
+              aria-label="Clear search"
+              className="gw-press -mr-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-ink-faint hover:bg-surface-raised hover:text-ink"
+            >
+              <X size={16} />
+            </button>
+          )}
+        </form>
         <div className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 sm:mx-0 sm:px-0">
           {TYPE_FILTERS.map((f) => (
             <button
@@ -84,6 +241,7 @@ function TransactionsPageInner() {
               type="button"
               onClick={() => {
                 setType(f.value);
+                setSelected(new Map());
                 setPage(1);
               }}
               className={cn(
@@ -105,14 +263,20 @@ function TransactionsPageInner() {
               value={accountId}
               onChange={(v) => {
                 setAccountId(v);
+                setSelected(new Map());
                 setPage(1);
               }}
               options={[
-                { value: "", label: "All wallets", icon: <IconTile icon={Layers} size={24} /> },
+                {
+                  value: "",
+                  label: "All wallets",
+                  icon: <IconTile icon={Layers} size={24} />,
+                },
                 ...filterOptions.accounts.map((a) => ({
                   value: a.id,
                   label: a.name,
                   hint: formatMoney(a.balance, a.currency),
+                  hintIsAmount: true,
                   icon: <InstitutionIcon icon={a.icon} type={a.type} size={24} />,
                 })),
               ]}
@@ -125,10 +289,15 @@ function TransactionsPageInner() {
               value={categoryId}
               onChange={(v) => {
                 setCategoryId(v);
+                setSelected(new Map());
                 setPage(1);
               }}
               options={[
-                { value: "", label: "All categories", icon: <IconTile icon={Tags} size={24} /> },
+                {
+                  value: "",
+                  label: "All categories",
+                  icon: <IconTile icon={Tags} size={24} />,
+                },
                 ...filterOptions.categories.map((c) => ({
                   value: c.id,
                   label: c.name,
@@ -148,33 +317,59 @@ function TransactionsPageInner() {
             <div key={i} className="h-16 animate-pulse rounded-2xl bg-surface-raised" />
           ))}
         </div>
+      ) : (!data || data.items.length === 0) && search ? (
+        <EmptyState
+          icon={SearchX}
+          title={`No results for \u201c${search}\u201d`}
+          description="Search looks at merchants, remarks, notes, categories, wallets, and exact amounts. Filters above still apply."
+          action={
+            <Button variant="secondary" onClick={clearSearch}>
+              Clear search
+            </Button>
+          }
+        />
       ) : !data || data.items.length === 0 ? (
         <EmptyState
           icon={Receipt}
           title="No transactions found"
           description="Try a different filter, or add your first transaction."
-          action={<Button onClick={openAddTransaction}>Add transaction</Button>}
+          action={<Button onClick={() => openAddTransaction()}>Add transaction</Button>}
         />
       ) : (
-        <Card className="divide-y divide-border/70">
-          {groups.map((group) => (
-            <section key={group.label} className="px-3 py-3 sm:px-4">
-              <div className="flex items-center justify-between px-2 pb-1">
-                <p className="text-[11px] font-bold uppercase tracking-wider text-ink-faint">{group.label}</p>
-                {group.spent > 0 && (
-                  <p className="font-tabular text-[11px] font-bold text-ink-faint">
-                    −{formatMoney(group.spent, group.items[0]?.currency ?? "PHP")}
-                  </p>
-                )}
-              </div>
-              <div className="gw-stagger">
-                {group.items.map((t, i) => (
-                  <TransactionRow key={t.id} transaction={t} index={i} showDate={false} onClick={() => setEditing(t)} />
-                ))}
-              </div>
-            </section>
-          ))}
-        </Card>
+        <>
+          {search && (
+            <p className="-mb-2 px-1 text-xs font-semibold text-ink-faint" aria-live="polite">
+              {data.total} {data.total === 1 ? "result" : "results"} for &ldquo;{search}&rdquo;
+            </p>
+          )}
+          <Card className="divide-y divide-border/70">
+            {groups.map((group) => (
+              <section key={group.label} className="px-3 py-3 sm:px-4">
+                <div className="flex items-center justify-between px-2 pb-1">
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-ink-faint">{group.label}</p>
+                  {group.spent > 0 && (
+                    <p className="gw-amount font-tabular text-[11px] font-bold text-ink-faint">
+                      −{formatMoney(group.spent, group.items[0]?.currency ?? "PHP")}
+                    </p>
+                  )}
+                </div>
+                <div className="gw-stagger">
+                  {group.items.map((t, i) => (
+                    <TransactionRow
+                      key={t.id}
+                      transaction={t}
+                      index={i}
+                      showDate={false}
+                      selectable={selecting}
+                      selected={selected.has(t.id)}
+                      onClick={() => (selecting ? toggle(t) : setEditing(t))}
+                    />
+                  ))}
+                </div>
+              </section>
+            ))}
+          </Card>
+        </>
       )}
 
       {data && data.total > data.pageSize && (
@@ -186,18 +381,34 @@ function TransactionsPageInner() {
             <Button variant="secondary" size="sm" disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>
               Previous
             </Button>
-            <Button
-              variant="secondary"
-              size="sm"
-              disabled={page >= totalPages}
-              onClick={() => setPage((p) => p + 1)}
-            >
+            <Button variant="secondary" size="sm" disabled={page >= totalPages} onClick={() => setPage((p) => p + 1)}>
               Next
             </Button>
           </div>
         </div>
       )}
 
+      {selecting && (
+        <div className="gw-pop above-nav sticky z-30 mx-auto flex max-w-md items-center gap-3 rounded-2xl border border-border bg-surface p-2.5 pl-4 shadow-float">
+          <div className="min-w-0 flex-1">
+            <p className="text-sm font-bold text-ink">{selected.size} selected</p>
+            {selected.size > 0 && (
+              <p className="truncate text-xs font-medium text-ink-faint">
+                {(() => {
+                  const n = new Set(Array.from(selected.values()).map((t) => t.accountId)).size;
+                  return `Across ${n} ${n === 1 ? "wallet" : "wallets"}`;
+                })()}
+              </p>
+            )}
+          </div>
+          <Button variant="ghost" size="sm" onClick={stopSelecting}>
+            Cancel
+          </Button>
+          <Button variant="danger" size="sm" disabled={selected.size === 0} onClick={confirmDeleteSelected}>
+            <Trash2 size={15} /> Delete
+          </Button>
+        </div>
+      )}
 
       <ConfirmDialog request={confirm} onClose={() => setConfirm(null)} />
 
@@ -219,7 +430,9 @@ function TransactionsPageInner() {
                         {target.merchant || target.description || target.category?.name || "Transaction"} ·{" "}
                         {formatMoney(Number(target.amount), target.currency)}
                       </span>
-                      <span className="mt-1 block">Your wallet balance will be updated. This can&rsquo;t be undone.</span>
+                      <span className="mt-1 block">
+                        Your wallet balance will be updated. This can&rsquo;t be undone.
+                      </span>
                     </>
                   ),
                   onConfirm: async () => {

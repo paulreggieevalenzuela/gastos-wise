@@ -62,6 +62,11 @@ export function LoginForm() {
 
   return (
     <form onSubmit={onSubmit} className="space-y-4">
+      {searchParams.get("deleted") === "1" && (
+        <p className="gw-fade rounded-xl bg-surface-raised px-3 py-2.5 text-sm font-medium text-ink-muted" role="status">
+          Your account and all of its data have been deleted. Thanks for trying GastosWise.
+        </p>
+      )}
       <div>
         <Label htmlFor="identifier">Username or email</Label>
         <Input

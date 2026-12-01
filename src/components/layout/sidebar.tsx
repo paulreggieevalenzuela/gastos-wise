@@ -40,7 +40,7 @@ export function Sidebar() {
 
       <button
         type="button"
-        onClick={openAddTransaction}
+        onClick={() => openAddTransaction()}
         className="gw-press mt-7 flex h-11 items-center justify-center gap-2 rounded-xl bg-accent text-sm font-semibold text-accent-ink shadow-glow transition hover:brightness-110"
       >
         <Plus size={18} strokeWidth={2.5} />
@@ -123,7 +123,7 @@ export function MobileNav() {
         <div className="flex flex-1 justify-center">
           <button
             type="button"
-            onClick={openAddTransaction}
+            onClick={() => openAddTransaction()}
             aria-label="Add transaction"
             className="gw-press -mt-7 flex h-14 w-14 items-center justify-center rounded-full bg-gradient-to-br from-accent to-accent-strong text-accent-ink shadow-glow ring-4 ring-bg"
           >

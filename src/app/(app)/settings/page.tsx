@@ -10,6 +10,7 @@ import { Picker } from "@/components/ui/picker";
 
 import { ThemeToggle } from "@/components/theme/theme-toggle";
 import { AccentPicker } from "@/components/theme/accent-picker";
+import { DataSection } from "@/components/settings/data-section";
 
 const CURRENCIES = [
   { code: "PHP", name: "Philippine Peso", symbol: "₱" },
@@ -144,6 +145,8 @@ export default function SettingsPage() {
           </p>
         </CardContent>
       </Card>
+
+      <DataSection username={data?.user.username} />
     </div>
   );
 }

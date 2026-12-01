@@ -44,11 +44,11 @@ export function MonthlyTrendChart({ data, currency }: { data: TrendPoint[]; curr
           <p className="text-sm font-bold text-ink">{point.month}</p>
           <p className="text-xs font-semibold text-ink-muted">
             <span className="mr-1 inline-block h-2 w-2 rounded-full bg-accent align-middle" />
-            Income <span className="font-tabular font-bold text-ink">{formatMoney(point.income, currency)}</span>
+            Income <span className="gw-amount font-tabular font-bold text-ink">{formatMoney(point.income, currency)}</span>
           </p>
           <p className="text-xs font-semibold text-ink-muted">
             <span className="mr-1 inline-block h-2 w-2 rounded-full bg-negative align-middle" />
-            Spent <span className="font-tabular font-bold text-ink">{formatMoney(point.expense, currency)}</span>
+            Spent <span className="gw-amount font-tabular font-bold text-ink">{formatMoney(point.expense, currency)}</span>
           </p>
           <p
             className={cn(

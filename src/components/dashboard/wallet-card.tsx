@@ -1,9 +1,10 @@
 import { ArrowDownLeft, ArrowUpRight, Nfc } from "lucide-react";
 import { CountUp } from "@/components/landing/count-up";
 import { formatMoney } from "@/lib/utils";
+import { AmountsToggle } from "@/components/privacy/amounts-visibility";
 
 /**
- * The hero "wallet card": total balance across every account, styled like
+ * The hero "wallet card": Savings (every wallet added together), styled like
  * a physical card in the user's accent color.
  */
 export function WalletCard({
@@ -27,8 +28,16 @@ export function WalletCard({
 
       <div className="relative flex items-start justify-between">
         <div>
-          <p className="text-xs font-semibold opacity-80">Total balance</p>
-          <p className="mt-1 text-[32px] font-extrabold leading-tight tracking-tight sm:text-4xl">
+          <p className="flex items-center gap-2 text-xs font-semibold">
+            <span className="opacity-80">Savings</span>
+            <AmountsToggle size={15} className="-my-1 h-7 w-7 opacity-80 hover:bg-white/15 hover:opacity-100" />
+            {total < 0 && (
+              <span className="rounded-full bg-white px-1.5 py-px text-[10px] font-extrabold text-rose-600 shadow-sm">
+                Below zero
+              </span>
+            )}
+          </p>
+          <p className="gw-amount mt-1 text-[32px] font-extrabold leading-tight tracking-tight sm:text-4xl">
             <CountUp value={total} currency={currency} durationMs={1100} />
           </p>
         </div>
@@ -46,18 +55,18 @@ export function WalletCard({
           <p className="flex items-center gap-1 text-[11px] font-semibold opacity-80">
             <ArrowDownLeft size={13} /> Income
           </p>
-          <p className="font-tabular mt-0.5 text-sm font-bold">{formatMoney(income, currency)}</p>
+          <p className="gw-amount font-tabular mt-0.5 text-sm font-bold">{formatMoney(income, currency)}</p>
         </div>
         <div className="rounded-2xl bg-black/10 px-3 py-2.5 backdrop-blur-sm">
           <p className="flex items-center gap-1 text-[11px] font-semibold opacity-80">
             <ArrowUpRight size={13} /> Spent
           </p>
-          <p className="font-tabular mt-0.5 text-sm font-bold">{formatMoney(expense, currency)}</p>
+          <p className="gw-amount font-tabular mt-0.5 text-sm font-bold">{formatMoney(expense, currency)}</p>
         </div>
       </div>
 
       <p className="relative mt-4 text-[11px] font-semibold uppercase tracking-[0.18em] opacity-70">
-        {accountCount} {accountCount === 1 ? "wallet" : "wallets"} · this month
+        All {accountCount} {accountCount === 1 ? "wallet" : "wallets"} · this month
       </p>
     </div>
   );

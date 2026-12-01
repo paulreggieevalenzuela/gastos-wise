@@ -72,9 +72,9 @@ export default function BudgetsPage() {
 
                   <div>
                     <div className="mb-1.5 flex items-baseline justify-between text-sm">
-                      <span className="font-tabular text-lg font-extrabold text-ink">{formatMoney(budget.spent, "PHP")}</span>
+                      <span className="gw-amount font-tabular text-lg font-extrabold text-ink">{formatMoney(budget.spent, "PHP")}</span>
                       <span className="font-tabular text-ink-muted">
-                        of {formatMoney(budget.amount, "PHP")}
+                        of <span className="gw-amount">{formatMoney(budget.amount, "PHP")}</span>
                       </span>
                     </div>
                     <div className="h-2.5 overflow-hidden rounded-full bg-surface-raised">
@@ -84,9 +84,8 @@ export default function BudgetsPage() {
                       />
                     </div>
                     <p className="mt-1.5 text-xs text-ink-muted">
-                      {budget.remaining >= 0
-                        ? `${formatMoney(budget.remaining, "PHP")} remaining`
-                        : `${formatMoney(Math.abs(budget.remaining), "PHP")} over`}
+                      <span className="gw-amount">{formatMoney(Math.abs(budget.remaining), "PHP")}</span>{" "}
+                      {budget.remaining >= 0 ? "remaining" : "over"}
                       {" · "}
                       {budget.period.charAt(0) + budget.period.slice(1).toLowerCase()}
                     </p>

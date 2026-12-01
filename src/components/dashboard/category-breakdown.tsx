@@ -37,7 +37,7 @@ export function CategoryBreakdown({ items, currency }: { items: BreakdownItem[];
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center justify-between gap-2 text-sm">
                       <span className="truncate font-semibold text-ink">{item.category?.name ?? "Uncategorized"}</span>
-                      <span className="font-tabular shrink-0 font-bold text-ink">{formatMoney(item.total, currency)}</span>
+                      <span className="gw-amount font-tabular shrink-0 font-bold text-ink">{formatMoney(item.total, currency)}</span>
                     </div>
                     <div className="mt-1.5 flex items-center gap-2">
                       <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-surface-raised">

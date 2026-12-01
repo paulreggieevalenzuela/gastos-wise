@@ -19,6 +19,8 @@ import { useAccounts } from "@/hooks/use-accounts";
 import { useCategories } from "@/hooks/use-categories";
 import { useCreateTransaction } from "@/hooks/use-transactions";
 import { InstitutionIcon } from "@/components/accounts/institution-icon";
+import { OverdraftWarning, projectSavings } from "@/components/transactions/overdraft-warning";
+import { defaultWalletId, rememberWallet } from "@/lib/last-wallet";
 import { Button } from "@/components/ui/button";
 import { getCategoryColorClasses } from "@/lib/category-colors";
 import { getCategoryIcon } from "@/lib/icons";
@@ -92,7 +94,7 @@ export function QuickAdd({
   const draft = useMemo(
     () =>
       parseQuickAdd(text, accounts ?? [], categories ?? [], {
-        defaultAccountId: accounts?.[0]?.id ?? null,
+        defaultAccountId: defaultWalletId(accounts),
         forceType: typeChoice === "auto" ? null : typeChoice,
       }),
     [text, accounts, categories, typeChoice],
@@ -113,6 +115,7 @@ export function QuickAdd({
   const catColors = getCategoryColorClasses(category?.color);
   const hasInput = text.trim().length > 0;
   const noWallets = accounts !== undefined && accounts.length === 0;
+  const overdraftAfter = draft.complete ? projectSavings(accounts, draft.type, draft.amount) : null;
   const missing: string[] = [];
   if (draft.amount === null) missing.push("an amount (like \u201c250\u201d)");
   if (!draft.accountId) missing.push("a wallet");
@@ -178,6 +181,7 @@ export function QuickAdd({
           ? { type: draft.type, ...base, transferAccountId: draft.transferAccountId! }
           : { type: draft.type, ...base, categoryId: draft.categoryId! },
       );
+      rememberWallet(draft.accountId);
       resetAll();
       onSaved();
     } catch (err) {
@@ -388,6 +392,12 @@ export function QuickAdd({
             )
           )}
 
+          {overdraftAfter !== null && (
+            <div className="mt-3">
+              <OverdraftWarning after={overdraftAfter} currency={account?.currency ?? "PHP"} />
+            </div>
+          )}
+
           <label className="mt-3 flex items-center gap-2 rounded-xl border border-border bg-surface px-3 focus-within:border-accent focus-within:ring-4 focus-within:ring-accent/15">
             <MessageSquareText size={15} className="shrink-0 text-ink-faint" aria-hidden />
             <input
@@ -419,7 +429,7 @@ export function QuickAdd({
             "Saving…"
           ) : (
             <>
-              <Check size={18} /> Save
+              <Check size={18} /> {overdraftAfter !== null ? "Save anyway" : "Save"}
             </>
           )}
         </Button>

@@ -4,8 +4,11 @@ import { Suspense, createContext, useCallback, useContext, useEffect, useState }
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Modal } from "@/components/ui/modal";
 import { AddTransactionPanel } from "@/components/transactions/add-transaction-panel";
+import type { TransactionFormInitial } from "@/components/transactions/transaction-form";
 
-const AddTransactionContext = createContext<{ openAddTransaction: () => void } | null>(null);
+type OpenAddTransaction = (prefill?: TransactionFormInitial) => void;
+
+const AddTransactionContext = createContext<{ openAddTransaction: OpenAddTransaction } | null>(null);
 
 /**
  * One "Add transaction" sheet for the whole app. The sidebar button, the
@@ -15,9 +18,14 @@ const AddTransactionContext = createContext<{ openAddTransaction: () => void } |
  */
 export function AddTransactionProvider({ children }: { children: React.ReactNode }) {
   const [open, setOpen] = useState(false);
+  const [prefill, setPrefill] = useState<TransactionFormInitial | undefined>(undefined);
   const router = useRouter();
 
-  const openAddTransaction = useCallback(() => setOpen(true), []);
+  const openAddTransaction = useCallback<OpenAddTransaction>((values) => {
+    setPrefill(values);
+    setOpen(true);
+  }, []);
+  const openBlank = useCallback(() => openAddTransaction(), [openAddTransaction]);
 
   const close = useCallback(() => {
     setOpen(false);
@@ -30,10 +38,10 @@ export function AddTransactionProvider({ children }: { children: React.ReactNode
     <AddTransactionContext.Provider value={{ openAddTransaction }}>
       {children}
       <Suspense fallback={null}>
-        <OpenFromUrl onOpen={openAddTransaction} />
+        <OpenFromUrl onOpen={openBlank} />
       </Suspense>
       <Modal open={open} onClose={close} title="Add transaction">
-        {open && <AddTransactionPanel onDone={close} />}
+        {open && <AddTransactionPanel onDone={close} prefill={prefill} />}
       </Modal>
     </AddTransactionContext.Provider>
   );

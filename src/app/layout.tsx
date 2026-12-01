@@ -9,6 +9,9 @@ import {
 } from "@/components/theme/accent-provider";
 import { getSession } from "@/lib/auth/session";
 import { getUserById } from "@/lib/services/auth";
+import { appleStartupImages } from "@/lib/splash";
+import { Analytics } from "@vercel/analytics/next";
+import { AmountsInitScript } from "@/components/privacy/amounts-visibility";
 
 // Manrope (SIL Open Font License, see src/app/fonts/manrope/OFL.txt),
 // self-hosted from the repo — no Google Fonts request at build or runtime.
@@ -36,6 +39,7 @@ export const metadata: Metadata = {
     capable: true,
     statusBarStyle: "default",
     title: "GastosWise",
+    startupImage: appleStartupImages,
   },
 };
 
@@ -66,11 +70,15 @@ export default async function RootLayout({
       <head>
         <ThemeStyle accent={user?.accentColor} />
         <AccentInitScript />
+        <AmountsInitScript />
       </head>
       <body className="font-sans antialiased">
         <ThemeProvider defaultTheme={user?.themeMode ?? "system"}>
           <AccentProvider initialAccent={user?.accentColor ?? null}>{children}</AccentProvider>
         </ThemeProvider>
+        {/* Cookieless page-view counts (Vercel Web Analytics). Only on Vercel —
+            enable "Analytics" for the project there, or the script 404s. */}
+        {process.env.VERCEL === "1" && <Analytics />}
       </body>
     </html>
   );

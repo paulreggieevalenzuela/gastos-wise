@@ -12,6 +12,8 @@ export interface PickerOption {
   icon?: React.ReactNode;
   /** Small secondary text, e.g. a balance or "Expense". */
   hint?: string;
+  /** The hint is a money value — blurred when amounts are hidden. */
+  hintIsAmount?: boolean;
   /** Indent (e.g. a subcategory under its parent). */
   indent?: boolean;
 }
@@ -179,7 +181,11 @@ export function Picker({
               <span className={cn("block truncate", isSelected ? "font-bold text-ink" : "font-semibold text-ink")}>
                 {option.label}
               </span>
-              {option.hint && <span className="block truncate text-xs font-medium text-ink-faint">{option.hint}</span>}
+              {option.hint && (
+                <span className={cn("block truncate text-xs font-medium text-ink-faint", option.hintIsAmount && "gw-amount")}>
+                  {option.hint}
+                </span>
+              )}
             </span>
             {isSelected && <Check size={16} className="shrink-0 text-accent" strokeWidth={2.5} />}
           </li>

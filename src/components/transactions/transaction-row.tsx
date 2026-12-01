@@ -1,4 +1,4 @@
-import { ArrowLeftRight } from "lucide-react";
+import { ArrowLeftRight, Check } from "lucide-react";
 import { InstitutionIcon } from "@/components/accounts/institution-icon";
 import { getCategoryColorClasses } from "@/lib/category-colors";
 import { getCategoryIcon } from "@/lib/icons";
@@ -23,11 +23,16 @@ export function TransactionRow({
   onClick,
   showDate = true,
   index = 0,
+  selectable = false,
+  selected = false,
 }: {
   transaction: TransactionRowData;
   onClick?: () => void;
   showDate?: boolean;
   index?: number;
+  /** Selection mode: shows a check circle, and a tap toggles selection. */
+  selectable?: boolean;
+  selected?: boolean;
 }) {
   const isTransfer = transaction.type === "TRANSFER";
   const Icon = isTransfer ? ArrowLeftRight : getCategoryIcon(transaction.category?.icon, transaction.category?.name);
@@ -51,11 +56,24 @@ export function TransactionRow({
       onClick={onClick}
       disabled={!onClick}
       style={{ ["--i" as string]: index }}
+      aria-pressed={selectable ? selected : undefined}
       className={cn(
         "flex w-full items-center gap-3 rounded-2xl px-2 py-2.5 text-left disabled:cursor-default",
-        onClick && "gw-press transition-colors hover:bg-surface-raised/70",
+        onClick && "gw-press transition-colors",
+        selectable && selected ? "bg-accent-soft" : onClick && "hover:bg-surface-raised/70",
       )}
     >
+      {selectable && (
+        <span
+          aria-hidden
+          className={cn(
+            "flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2 transition-colors",
+            selected ? "border-accent bg-accent text-accent-ink" : "border-border-strong bg-surface",
+          )}
+        >
+          {selected && <Check size={14} strokeWidth={3} />}
+        </span>
+      )}
       <div className="relative shrink-0">
         <div
           className={cn(
@@ -81,7 +99,7 @@ export function TransactionRow({
       <div className="shrink-0 text-right">
         <p
           className={cn(
-            "font-tabular text-sm font-extrabold",
+            "gw-amount font-tabular text-sm font-extrabold",
             signedAmount === null ? "text-ink-muted" : signedAmount > 0 ? "text-positive" : "text-ink",
           )}
         >

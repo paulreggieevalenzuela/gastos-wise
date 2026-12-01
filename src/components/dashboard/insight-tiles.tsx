@@ -57,7 +57,11 @@ export function InsightTiles({
 
   return (
     <div className="gw-stagger grid grid-cols-2 gap-3 lg:grid-cols-4">
-      <Tile label="Weekly trend" icon={up ? TrendingUp : TrendingDown} index={0} hint={`${formatMoney(weekly.spent, currency)} spent in 7 days`}>
+      <Tile label="Weekly trend" icon={up ? TrendingUp : TrendingDown} index={0} hint={
+          <>
+            <span className="gw-amount">{formatMoney(weekly.spent, currency)}</span> spent in 7 days
+          </>
+        }>
         {weekly.changePct === null ? (
           <p className="text-xl font-extrabold text-ink-muted">—</p>
         ) : (
@@ -83,20 +87,20 @@ export function InsightTiles({
           )
         }
       >
-        <p className="font-tabular text-xl font-extrabold text-warning">
+        <p className="gw-amount font-tabular text-xl font-extrabold text-warning">
           {lastPurchase ? `−${formatMoney(Number(lastPurchase.amount), currency)}` : "—"}
         </p>
       </Tile>
 
       <Tile label="Net this month" icon={Wallet} index={2} hint={net >= 0 ? "You're saving" : "Spending more than you earn"}>
-        <p className={cn("font-tabular text-xl font-extrabold", net >= 0 ? "text-positive" : "text-negative")}>
+        <p className={cn("gw-amount font-tabular text-xl font-extrabold", net >= 0 ? "text-positive" : "text-negative")}>
           {net >= 0 ? "+" : ""}
           {formatMoney(net, currency)}
         </p>
       </Tile>
 
       <Tile label="Day budget" icon={CalendarDays} index={3} hint={`${daysLeft} ${daysLeft === 1 ? "day" : "days"} left this month`}>
-        <p className="font-tabular text-xl font-extrabold text-accent">
+        <p className="gw-amount font-tabular text-xl font-extrabold text-accent">
           {dayBudget === null ? "—" : formatMoney(dayBudget, currency)}
         </p>
       </Tile>

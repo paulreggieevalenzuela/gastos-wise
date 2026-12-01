@@ -6,7 +6,7 @@ export const metadata = {
 
 export default function PrivacyPage() {
   return (
-    <LegalPageShell title="Privacy Policy" updated="November 25, 2026">
+    <LegalPageShell title="Privacy Policy" updated="December 1, 2026">
       <p>
         GastosWise (&ldquo;we&rdquo;, &ldquo;us&rdquo;) is a personal finance
         and expense-tracking app. This policy explains what information we
@@ -49,6 +49,11 @@ export default function PrivacyPage() {
         advertising or analytics cookies, and we don&rsquo;t track you across
         other sites.
       </p>
+      <p>
+        To understand which pages are used, we count anonymous page views with
+        Vercel Web Analytics. It uses no cookies, doesn&rsquo;t identify you,
+        and never sees your transactions or balances.
+      </p>
 
       <h2>Where your data lives</h2>
       <p>
@@ -59,11 +64,12 @@ export default function PrivacyPage() {
 
       <h2>Your rights</h2>
       <p>
-        You can review and edit most of your data directly in the app. To
-        request a copy of your data, or to have your account and all
-        associated data permanently deleted, contact us at{" "}
-        <a href="mailto:hello@gastoswise.app">hello@gastoswise.app</a>. We&rsquo;ll
-        act on deletion requests within a reasonable time.
+        You can review and edit your data directly in the app. In{" "}
+        <strong>Settings → Your data</strong> you can download a copy of
+        everything at any time (CSV or a full JSON backup), and permanently
+        delete your account and all associated data yourself — it takes
+        effect immediately. For anything else, contact us at{" "}
+        <a href="mailto:hello@gastoswise.app">hello@gastoswise.app</a>.
       </p>
 
       <h2>Children&rsquo;s privacy</h2>

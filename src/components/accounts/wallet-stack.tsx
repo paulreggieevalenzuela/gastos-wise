@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Archive, ArchiveRestore, Nfc, Pencil, Trash2 } from "lucide-react";
 import { InstitutionIcon } from "@/components/accounts/institution-icon";
+import { BalanceTag, displayBalance } from "@/components/accounts/balance-tag";
 import { Button } from "@/components/ui/button";
 import { getInstitution } from "@/lib/institutions";
 import { cn, formatMoney } from "@/lib/utils";
@@ -37,12 +38,13 @@ export function WalletCard({ account, raised = false }: { account: ApiAccount; r
         <InstitutionIcon icon={account.icon} type={account.type} size={34} className="ring-2 ring-white/30" />
         <div className="min-w-0 flex-1">
           <p className="truncate text-sm font-extrabold">{account.name}</p>
-          <p className="text-[10px] font-bold uppercase tracking-[0.16em] opacity-70">
-            {account.type.replace("_", " ").toLowerCase()}
+          <p className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.16em]">
+            <span className="opacity-70">{account.type.replace("_", " ").toLowerCase()}</span>
+            <BalanceTag type={account.type} balance={account.balance} />
           </p>
         </div>
-        <p className="font-tabular shrink-0 text-lg font-extrabold tracking-tight">
-          {formatMoney(account.balance, account.currency)}
+        <p className="gw-amount font-tabular shrink-0 text-lg font-extrabold tracking-tight">
+          {formatMoney(displayBalance(account.type, account.balance), account.currency)}
         </p>
       </div>
 
@@ -58,7 +60,7 @@ export function WalletCard({ account, raised = false }: { account: ApiAccount; r
           <span className="rounded-full bg-black/25 px-2.5 py-0.5 text-[11px] font-bold">Archived</span>
         ) : (
           <p className="text-[11px] font-semibold opacity-75">
-            Started at {formatMoney(account.initialBalance, account.currency)}
+            Started at <span className="gw-amount">{formatMoney(account.initialBalance, account.currency)}</span>
           </p>
         )}
       </div>
