@@ -4,6 +4,7 @@ import { eq } from "drizzle-orm";
 import postgres from "postgres";
 import * as schema from "./schema";
 import { createId } from "./cuid";
+import { buildDefaultCategoryRows } from "../defaults";
 import bcrypt from "bcryptjs";
 
 /**
@@ -53,6 +54,8 @@ async function main() {
       username,
       email,
       emailVerifiedAt: new Date(),
+      // The seed adds its own demo wallets and the default categories below.
+      starterDataAppliedAt: new Date(),
       passwordHash: await bcrypt.hash(password, 10),
       name,
       currency: "PHP",
@@ -67,10 +70,10 @@ async function main() {
 
   if (!accountCount) {
     const accountSeed = [
-      { name: "Cash", type: "CASH" as const, initialBalance: "2500.00" },
-      { name: "BDO", type: "BANK" as const, initialBalance: "45000.00" },
-      { name: "GCash", type: "EWALLET" as const, initialBalance: "3200.00" },
-      { name: "Savings", type: "SAVINGS" as const, initialBalance: "75000.00" },
+      { name: "Cash", type: "CASH" as const, icon: "cash", initialBalance: "2500.00" },
+      { name: "BDO", type: "BANK" as const, icon: "bdo", initialBalance: "45000.00" },
+      { name: "GCash", type: "EWALLET" as const, icon: "gcash", initialBalance: "3200.00" },
+      { name: "Savings", type: "SAVINGS" as const, icon: null, initialBalance: "75000.00" },
     ];
     await db.insert(schema.accounts).values(
       accountSeed.map((a, i) => ({
@@ -78,6 +81,7 @@ async function main() {
         userId,
         name: a.name,
         type: a.type,
+        icon: a.icon,
         initialBalance: a.initialBalance,
         sortOrder: i,
       })),
@@ -90,57 +94,10 @@ async function main() {
   });
 
   if (!categoryCount) {
-    const expenseCategories = [
-      { name: "Food", icon: "utensils", color: "amber", children: ["Restaurants", "Groceries", "Coffee"] },
-      { name: "Transportation", icon: "car", color: "sky", children: ["Grab", "Fuel", "Parking"] },
-      { name: "Bills", icon: "receipt", color: "rose", children: ["Electricity", "Internet", "Mobile"] },
-      { name: "Shopping", icon: "shopping-bag", color: "violet", children: [] as string[] },
-      { name: "Health", icon: "heart-pulse", color: "emerald", children: [] as string[] },
-      { name: "Entertainment", icon: "clapperboard", color: "fuchsia", children: [] as string[] },
-    ];
-    const incomeCategories = [
-      { name: "Salary", icon: "wallet", color: "emerald" },
-      { name: "Freelance", icon: "briefcase", color: "teal" },
-      { name: "Other Income", icon: "circle-plus", color: "slate" },
-    ];
-
-    let sortOrder = 0;
-    for (const cat of expenseCategories) {
-      const parentId = createId();
-      await db.insert(schema.categories).values({
-        id: parentId,
-        userId,
-        name: cat.name,
-        type: "EXPENSE",
-        icon: cat.icon,
-        color: cat.color,
-        sortOrder: sortOrder++,
-      });
-      for (const child of cat.children) {
-        await db.insert(schema.categories).values({
-          id: createId(),
-          userId,
-          name: child,
-          type: "EXPENSE",
-          icon: cat.icon,
-          color: cat.color,
-          parentId,
-          sortOrder: sortOrder++,
-        });
-      }
-    }
-    for (const cat of incomeCategories) {
-      await db.insert(schema.categories).values({
-        id: createId(),
-        userId,
-        name: cat.name,
-        type: "INCOME",
-        icon: cat.icon,
-        color: cat.color,
-        sortOrder: sortOrder++,
-      });
-    }
-    console.log("Seeded default categories.");
+    // Same defaults every new registration gets (src/lib/defaults.ts).
+    const rows = buildDefaultCategoryRows(userId, createId);
+    await db.insert(schema.categories).values(rows);
+    console.log(`Seeded ${rows.length} default categories.`);
   }
 
   console.log("\nDone. Log in with:");

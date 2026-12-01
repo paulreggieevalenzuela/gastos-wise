@@ -1,4 +1,4 @@
-import { and, desc, eq, gte, ilike, lte, or, SQL } from "drizzle-orm";
+import { and, desc, eq, gte, ilike, inArray, lte, or, sql, SQL } from "drizzle-orm";
 import { db } from "@/lib/db/client";
 import { accounts, categories, transactions } from "@/lib/db/schema";
 import {
@@ -26,6 +26,34 @@ async function assertOwnsCategory(userId: string, categoryId: string) {
   return category;
 }
 
+/**
+ * Free-text search across what you'd remember about a transaction: merchant,
+ * remarks, notes, category, wallet — and the amount when you type a number
+ * ("289", "1,250", "₱99"). Every word must match somewhere, so
+ * "jollibee gcash" finds Jollibee paid with GCash.
+ */
+export function searchCondition(raw: string): SQL | undefined {
+  const words = raw.trim().split(/\s+/).filter(Boolean).slice(0, 6);
+  const perWord = words.map((word) => {
+    const escaped = word.replace(/[\\%_]/g, (c) => `\\${c}`);
+    const term = `%${escaped}%`;
+    const fields: SQL[] = [
+      ilike(transactions.merchant, term),
+      ilike(transactions.description, term),
+      ilike(transactions.notes, term),
+      ilike(categories.name, term),
+      ilike(accounts.name, term),
+    ];
+    const numeric = word.replace(/[₱,]/g, "").replace(/^php?/i, "");
+    if (/^\d+(\.\d{1,2})?$/.test(numeric)) {
+      // "289" matches ₱289.00 exactly (not ₱2,890).
+      fields.push(sql`${transactions.amount}::text = ${Number(numeric).toFixed(2)}`);
+    }
+    return or(...fields);
+  });
+  return and(...perWord.filter((c): c is SQL => Boolean(c)));
+}
+
 export async function listTransactions(userId: string, filters: TransactionFilters) {
   const conditions: SQL[] = [eq(transactions.userId, userId)];
   if (filters.type) conditions.push(eq(transactions.type, filters.type));
@@ -34,8 +62,7 @@ export async function listTransactions(userId: string, filters: TransactionFilte
   if (filters.from) conditions.push(gte(transactions.transactionDate, filters.from));
   if (filters.to) conditions.push(lte(transactions.transactionDate, filters.to));
   if (filters.search) {
-    const term = `%${filters.search}%`;
-    const searchClause = or(ilike(transactions.description, term), ilike(transactions.merchant, term));
+    const searchClause = searchCondition(filters.search);
     if (searchClause) conditions.push(searchClause);
   }
 
@@ -56,7 +83,13 @@ export async function listTransactions(userId: string, filters: TransactionFilte
       .orderBy(desc(transactions.transactionDate), desc(transactions.createdAt))
       .limit(filters.pageSize)
       .offset(offset),
-    db.select({ id: transactions.id }).from(transactions).where(where),
+    // Same joins as above: search also matches category and wallet names.
+    db
+      .select({ id: transactions.id })
+      .from(transactions)
+      .leftJoin(accounts, eq(transactions.accountId, accounts.id))
+      .leftJoin(categories, eq(transactions.categoryId, categories.id))
+      .where(where),
   ]);
 
   return {
@@ -163,4 +196,21 @@ export async function deleteTransaction(userId: string, id: string) {
   });
   if (!existing) throw new NotFoundError("Transaction not found");
   await db.delete(transactions).where(and(eq(transactions.id, id), eq(transactions.userId, userId)));
+}
+
+/**
+ * Deletes several of the user's transactions at once (all or nothing).
+ * IDs that don't exist or belong to someone else are simply skipped.
+ * Returns how many were deleted.
+ */
+export async function deleteTransactions(userId: string, ids: string[]): Promise<number> {
+  const unique = Array.from(new Set(ids));
+  if (unique.length === 0) return 0;
+  const deleted = await db.transaction(async (tx) =>
+    tx
+      .delete(transactions)
+      .where(and(eq(transactions.userId, userId), inArray(transactions.id, unique)))
+      .returning({ id: transactions.id }),
+  );
+  return deleted.length;
 }

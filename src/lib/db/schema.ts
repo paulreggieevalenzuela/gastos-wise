@@ -47,6 +47,10 @@ export const users = pgTable("users", {
   timezone: text("timezone").notNull().default("Asia/Manila"),
   themeMode: text("theme_mode").notNull().default("system"),
   accentColor: text("accent_color").notNull().default("emerald"),
+  // When the starter Cash wallet + default categories were given to this
+  // account (src/lib/services/onboarding.ts). Set once, so anything the
+  // person later deletes stays deleted.
+  starterDataAppliedAt: timestamp("starter_data_applied_at"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 });
@@ -97,6 +101,9 @@ export const accounts = pgTable(
       .references(() => users.id, { onDelete: "cascade" }),
     name: text("name").notNull(),
     type: accountTypeEnum("type").notNull(),
+    // Institution preset key (e.g. "bdo", "gcash") -- see src/lib/institutions.ts.
+    // Null for freeform/custom accounts with no matching preset.
+    icon: text("icon"),
     currency: text("currency").notNull().default("PHP"),
     initialBalance: decimal("initial_balance", { precision: 14, scale: 2 }).notNull().default("0"),
     isActive: boolean("is_active").notNull().default(true),
@@ -211,6 +218,23 @@ export const recurringTransactions = pgTable(
   },
   (table) => ({
     userIdx: index("recurring_transactions_user_id_idx").on(table.userId),
+  }),
+);
+
+/**
+ * Fixed-window counters for abuse protection (login attempts, sign-ups,
+ * reset emails). Stored in Postgres so limits hold across serverless
+ * instances without needing Redis. Rows expire by `reset_at`.
+ */
+export const rateLimits = pgTable(
+  "rate_limits",
+  {
+    key: text("key").primaryKey(),
+    count: integer("count").notNull(),
+    resetAt: timestamp("reset_at").notNull(),
+  },
+  (table) => ({
+    resetAtIdx: index("rate_limits_reset_at_idx").on(table.resetAt),
   }),
 );
 

@@ -13,6 +13,7 @@
     "db:migrate": "tsx src/lib/db/migrate.ts",
     "db:push": "drizzle-kit push",
     "db:seed": "tsx src/lib/db/seed.ts",
+    "db:backfill": "tsx src/lib/db/backfill-starter-data.ts",
     "db:studio": "drizzle-kit studio"
   },
   "dependencies": {
@@ -24,14 +25,14 @@
     "zod": "3.23.8",
     "bcryptjs": "2.4.3",
     "jose": "5.6.3",
-    "recharts": "2.12.7",
     "date-fns": "3.6.0",
     "clsx": "2.1.1",
     "react-hook-form": "7.51.5",
     "@hookform/resolvers": "3.3.4",
     "next-themes": "0.3.0",
     "lucide-react": "0.400.0",
-    "@tanstack/react-query": "5.45.1"
+    "@tanstack/react-query": "5.45.1",
+    "@vercel/analytics": "1.5.0"
   },
   "devDependencies": {
     "typescript": "5.4.5",

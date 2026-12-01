@@ -5,8 +5,14 @@ import { useAccounts } from "@/hooks/use-accounts";
 import { useCategories } from "@/hooks/use-categories";
 import { useCreateTransaction, useUpdateTransaction } from "@/hooks/use-transactions";
 import { Button } from "@/components/ui/button";
-import { Input, Label, Select, Textarea, FieldError } from "@/components/ui/input";
-import type { ApiTransaction, TransactionType } from "@/types/api";
+import { Input, Label, Textarea, FieldError } from "@/components/ui/input";
+import { InstitutionIcon } from "@/components/accounts/institution-icon";
+import { OverdraftWarning, projectSavings } from "@/components/transactions/overdraft-warning";
+import { defaultWalletId, rememberWallet } from "@/lib/last-wallet";
+import { getCategoryColorClasses } from "@/lib/category-colors";
+import { getCategoryIcon } from "@/lib/icons";
+import { cn } from "@/lib/utils";
+import type { ApiAccount, ApiTransaction, TransactionType } from "@/types/api";
 
 const TYPE_TABS: { value: TransactionType; label: string }[] = [
   { value: "EXPENSE", label: "Expense" },
@@ -14,16 +20,77 @@ const TYPE_TABS: { value: TransactionType; label: string }[] = [
   { value: "TRANSFER", label: "Transfer" },
 ];
 
+/** YYYY-MM-DD in the person's own timezone (toISOString would use UTC — yesterday, before 8am in PH). */
 function toDateInputValue(date: Date | string): string {
   const d = typeof date === "string" ? new Date(date) : date;
-  return d.toISOString().slice(0, 10);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
+export interface TransactionFormInitial {
+  type?: TransactionType;
+  accountId?: string | null;
+  transferAccountId?: string | null;
+  categoryId?: string | null;
+  amount?: number | null;
+  merchant?: string | null;
+  description?: string | null;
+  daysAgo?: number;
+}
+
+function AccountPicker({
+  accounts,
+  value,
+  onChange,
+  exclude,
+  label,
+}: {
+  accounts: ApiAccount[];
+  value: string;
+  onChange: (id: string) => void;
+  exclude?: string;
+  label: string;
+}) {
+  return (
+    <div>
+      <Label>{label}</Label>
+      <div className="no-scrollbar -mx-5 flex gap-2 overflow-x-auto px-5 pb-1" role="radiogroup" aria-label={label}>
+        {accounts
+          .filter((a) => a.id !== exclude)
+          .map((a) => {
+            const selected = value === a.id;
+            return (
+              <button
+                key={a.id}
+                type="button"
+                role="radio"
+                aria-checked={selected}
+                onClick={() => onChange(a.id)}
+                className={cn(
+                  "gw-press flex shrink-0 items-center gap-2 rounded-full border py-1.5 pl-1.5 pr-3.5 text-sm font-semibold transition-colors",
+                  selected
+                    ? "border-accent bg-accent-soft text-ink ring-2 ring-accent/20"
+                    : "border-border bg-surface text-ink-muted hover:text-ink",
+                )}
+              >
+                <InstitutionIcon icon={a.icon} type={a.type} size={26} />
+                {a.name}
+              </button>
+            );
+          })}
+      </div>
+    </div>
+  );
 }
 
 export function TransactionForm({
   transaction,
+  initial,
   onDone,
 }: {
   transaction?: ApiTransaction;
+  /** Prefill for a new transaction (e.g. from Quick add). */
+  initial?: TransactionFormInitial;
   onDone: () => void;
 }) {
   const isEdit = Boolean(transaction);
@@ -32,20 +99,32 @@ export function TransactionForm({
   const createMutation = useCreateTransaction();
   const updateMutation = useUpdateTransaction();
 
-  const [type, setType] = useState<TransactionType>(transaction?.type ?? "EXPENSE");
-  const [accountId, setAccountId] = useState(transaction?.accountId ?? "");
-  const [transferAccountId, setTransferAccountId] = useState(transaction?.transferAccountId ?? "");
-  const [categoryId, setCategoryId] = useState(transaction?.categoryId ?? "");
-  const [amount, setAmount] = useState(transaction ? String(transaction.amount) : "");
-  const [date, setDate] = useState(toDateInputValue(transaction?.transactionDate ?? new Date()));
-  const [merchant, setMerchant] = useState(transaction?.merchant ?? "");
-  const [description, setDescription] = useState(transaction?.description ?? "");
+  const [type, setType] = useState<TransactionType>(transaction?.type ?? initial?.type ?? "EXPENSE");
+  const [accountId, setAccountId] = useState(transaction?.accountId ?? initial?.accountId ?? "");
+  const [transferAccountId, setTransferAccountId] = useState(
+    transaction?.transferAccountId ?? initial?.transferAccountId ?? "",
+  );
+  const [categoryId, setCategoryId] = useState(transaction?.categoryId ?? initial?.categoryId ?? "");
+  const [amount, setAmount] = useState(
+    transaction ? String(transaction.amount) : initial?.amount != null ? String(initial.amount) : "",
+  );
+  const [date, setDate] = useState(
+    toDateInputValue(
+      transaction?.transactionDate ?? new Date(Date.now() - (initial?.daysAgo ?? 0) * 86_400_000),
+    ),
+  );
+  const [merchant, setMerchant] = useState(transaction?.merchant ?? initial?.merchant ?? "");
+  const [description, setDescription] = useState(transaction?.description ?? initial?.description ?? "");
   const [notes, setNotes] = useState(transaction?.notes ?? "");
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
+  // New expenses only: an edit's old amount is already in Savings.
+  const selectedAccount = accounts?.find((a) => a.id === accountId);
+  const overdraftAfter = isEdit ? null : projectSavings(accounts, type, Number(amount) || null);
+
   useEffect(() => {
-    if (!accountId && accounts?.[0]) setAccountId(accounts[0].id);
+    if (!accountId && accounts?.[0]) setAccountId(defaultWalletId(accounts) ?? accounts[0].id);
   }, [accounts, accountId]);
 
   const relevantCategories = useMemo(
@@ -105,6 +184,7 @@ export function TransactionForm({
             ? { type, ...basePayload, transferAccountId }
             : { type, ...basePayload, categoryId },
         );
+        rememberWallet(accountId);
       }
       onDone();
     } catch (err) {
@@ -115,17 +195,18 @@ export function TransactionForm({
   }
 
   return (
-    <form onSubmit={onSubmit} className="space-y-4">
+    <form onSubmit={onSubmit} className="space-y-5">
       {!isEdit && (
-        <div className="grid grid-cols-3 gap-1 rounded-md border border-border bg-surface-raised p-1">
+        <div className="grid grid-cols-3 gap-1 rounded-xl bg-surface-raised p-1">
           {TYPE_TABS.map((tab) => (
             <button
               key={tab.value}
               type="button"
               onClick={() => setType(tab.value)}
-              className={`rounded-[5px] py-1.5 text-sm font-medium transition-colors ${
-                type === tab.value ? "bg-surface text-ink shadow-card" : "text-ink-muted"
-              }`}
+              className={cn(
+                "gw-press rounded-lg py-2 text-sm font-bold transition-colors",
+                type === tab.value ? "bg-surface text-ink shadow-card" : "text-ink-muted",
+              )}
             >
               {tab.label}
             </button>
@@ -133,61 +214,77 @@ export function TransactionForm({
         </div>
       )}
 
-      <div>
-        <Label htmlFor="amount">Amount</Label>
-        <Input
-          id="amount"
-          inputMode="decimal"
-          placeholder="0.00"
-          value={amount}
-          onChange={(e) => setAmount(e.target.value)}
-          required
-        />
+      <div className="rounded-2xl bg-surface-raised/70 px-4 py-4 text-center">
+        <Label htmlFor="amount" className="mb-1 text-center">
+          Amount
+        </Label>
+        <div className="flex items-center justify-center gap-1">
+          <span className="text-2xl font-extrabold text-ink-faint">₱</span>
+          <input
+            id="amount"
+            inputMode="decimal"
+            placeholder="0.00"
+            value={amount}
+            onChange={(e) => setAmount(e.target.value.replace(/[^0-9.]/g, ""))}
+            required
+            autoFocus={!isEdit}
+            className="font-tabular w-full max-w-[12rem] bg-transparent text-center text-4xl font-extrabold tracking-tight text-ink placeholder:text-ink-faint/60 focus:outline-none"
+          />
+        </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-3">
+      <AccountPicker
+        accounts={accounts ?? []}
+        label={type === "TRANSFER" ? "From wallet" : "Wallet"}
+        value={accountId}
+        onChange={setAccountId}
+      />
+
+      {type === "TRANSFER" ? (
+        <AccountPicker
+          accounts={accounts ?? []}
+          label="To wallet"
+          value={transferAccountId}
+          onChange={setTransferAccountId}
+          exclude={accountId}
+        />
+      ) : (
         <div>
-          <Label htmlFor="account">{type === "TRANSFER" ? "From account" : "Account"}</Label>
-          <Select id="account" value={accountId} onChange={(e) => setAccountId(e.target.value)} required>
-            {accounts?.map((a) => (
-              <option key={a.id} value={a.id}>
-                {a.name}
-              </option>
-            ))}
-          </Select>
+          <Label>Category</Label>
+          <div
+            className="grid max-h-56 grid-cols-4 gap-2 overflow-y-auto pr-0.5 sm:grid-cols-5"
+            role="radiogroup"
+            aria-label="Category"
+          >
+            {relevantCategories.map((c) => {
+              const Icon = getCategoryIcon(c.icon, c.name);
+              const colors = getCategoryColorClasses(c.color);
+              const selected = categoryId === c.id;
+              return (
+                <button
+                  key={c.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={selected}
+                  onClick={() => setCategoryId(c.id)}
+                  className={cn(
+                    "gw-press flex flex-col items-center gap-1.5 rounded-2xl border px-1 py-2.5 text-center transition-colors",
+                    selected ? "border-accent bg-accent-soft ring-2 ring-accent/20" : "border-border bg-surface hover:border-border-strong",
+                  )}
+                >
+                  <span className={`flex h-9 w-9 items-center justify-center rounded-xl ${colors.bg} ${colors.text}`}>
+                    <Icon size={17} />
+                  </span>
+                  <span className="line-clamp-2 text-[11px] font-semibold leading-tight text-ink">{c.name}</span>
+                </button>
+              );
+            })}
+          </div>
+          {relevantCategories.length === 0 && (
+            <p className="text-sm text-ink-muted">No {type.toLowerCase()} categories yet — add one under Categories.</p>
+          )}
         </div>
-        {type === "TRANSFER" ? (
-          <div>
-            <Label htmlFor="transferAccount">To account</Label>
-            <Select
-              id="transferAccount"
-              value={transferAccountId}
-              onChange={(e) => setTransferAccountId(e.target.value)}
-              required
-            >
-              <option value="">Select account</option>
-              {accounts
-                ?.filter((a) => a.id !== accountId)
-                .map((a) => (
-                  <option key={a.id} value={a.id}>
-                    {a.name}
-                  </option>
-                ))}
-            </Select>
-          </div>
-        ) : (
-          <div>
-            <Label htmlFor="category">Category</Label>
-            <Select id="category" value={categoryId} onChange={(e) => setCategoryId(e.target.value)} required>
-              {relevantCategories.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.parentId ? `— ${c.name}` : c.name}
-                </option>
-              ))}
-            </Select>
-          </div>
-        )}
-      </div>
+      )}
 
       <div className="grid grid-cols-2 gap-3">
         <div>
@@ -205,29 +302,46 @@ export function TransactionForm({
         </div>
       </div>
 
-      <div>
-        <Label htmlFor="description">Description</Label>
-        <Input
-          id="description"
-          placeholder="What was this for?"
-          value={description}
-          onChange={(e) => setDescription(e.target.value)}
-        />
-      </div>
-
-      <div>
-        <Label htmlFor="notes">Notes</Label>
-        <Textarea id="notes" rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} />
-      </div>
+      <details className="group rounded-2xl border border-border px-4 py-3" open={Boolean(description || notes)}>
+        <summary className="cursor-pointer list-none text-sm font-bold text-ink-muted marker:hidden">
+          <span className="group-open:hidden">+ Add remarks or notes</span>
+          <span className="hidden group-open:inline">Remarks &amp; notes</span>
+        </summary>
+        <div className="mt-3 space-y-3">
+          <div>
+            <Label htmlFor="description">Remarks</Label>
+            <Input
+              id="description"
+              placeholder={type === "INCOME" ? "What kind of income?" : "What was this for?"}
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+            />
+          </div>
+          <div>
+            <Label htmlFor="notes">Notes</Label>
+            <Textarea id="notes" rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} />
+          </div>
+        </div>
+      </details>
 
       <FieldError>{error ?? undefined}</FieldError>
 
-      <div className="flex justify-end gap-2 pt-2">
+      {overdraftAfter !== null && (
+        <OverdraftWarning after={overdraftAfter} currency={selectedAccount?.currency ?? "PHP"} />
+      )}
+
+      <div className="grid grid-cols-2 gap-2 pt-1">
         <Button type="button" variant="secondary" onClick={onDone}>
           Cancel
         </Button>
         <Button type="submit" disabled={submitting}>
-          {submitting ? "Saving…" : isEdit ? "Save changes" : `Save ${type.toLowerCase()}`}
+          {submitting
+            ? "Saving…"
+            : isEdit
+              ? "Save changes"
+              : overdraftAfter !== null
+                ? "Save anyway"
+                : `Save ${type.toLowerCase()}`}
         </Button>
       </div>
     </form>

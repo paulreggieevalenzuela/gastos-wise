@@ -1,54 +1,59 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
-
-export const ACCENT_OPTIONS = [
-  { value: "emerald", label: "Emerald", swatch: "rgb(31 111 84)" },
-  { value: "navy", label: "Navy", swatch: "rgb(42 76 124)" },
-  { value: "plum", label: "Plum", swatch: "rgb(108 63 99)" },
-  { value: "rust", label: "Rust", swatch: "rgb(141 68 40)" },
-] as const;
-
-export type AccentColor = (typeof ACCENT_OPTIONS)[number]["value"];
-
-const ACCENT_STORAGE_KEY = "expense-tracker-accent";
+import {
+  ACCENT_STORAGE_KEY,
+  THEME_CSS_STORAGE_KEY,
+  THEME_STYLE_ID,
+  applyThemeCss,
+  buildThemeCss,
+  resolveAccentHex,
+} from "@/lib/color";
 
 interface AccentContextValue {
-  accent: AccentColor;
-  setAccent: (accent: AccentColor) => void;
+  /** Always a "#rrggbb" hex string. */
+  accent: string;
+  setAccent: (hex: string) => void;
 }
 
 const AccentContext = createContext<AccentContextValue | null>(null);
 
 /**
- * Applies the accent as a data-attribute on <html> (see globals.css for the
- * [data-accent] token overrides) and persists it to localStorage for an
- * instant, no-flash read on the next visit. See AccentInitScript for the
- * pre-hydration version of this same logic.
+ * Holds the picked accent color and keeps the generated theme stylesheet
+ * (see buildThemeCss in lib/color.ts) in sync with it. For signed-in users
+ * the color saved on their account wins; signed-out pages fall back to the
+ * last color used on this device.
  */
 export function AccentProvider({
   children,
-  initialAccent = "emerald",
+  initialAccent,
 }: {
   children: React.ReactNode;
-  initialAccent?: AccentColor;
+  initialAccent?: string | null;
 }) {
-  const [accent, setAccentState] = useState<AccentColor>(initialAccent);
+  const [accent, setAccentState] = useState<string>(resolveAccentHex(initialAccent));
 
   useEffect(() => {
-    const stored = window.localStorage.getItem(ACCENT_STORAGE_KEY) as AccentColor | null;
-    if (stored && ACCENT_OPTIONS.some((o) => o.value === stored)) {
-      setAccentState(stored);
+    if (initialAccent) return;
+    try {
+      const stored = window.localStorage.getItem(ACCENT_STORAGE_KEY);
+      if (stored) setAccentState(resolveAccentHex(stored));
+    } catch {
+      // storage unavailable — keep the default
     }
-  }, []);
+  }, [initialAccent]);
 
   useEffect(() => {
-    document.documentElement.dataset.accent = accent;
+    applyThemeCss(accent);
   }, [accent]);
 
-  const setAccent = useCallback((next: AccentColor) => {
-    setAccentState(next);
-    window.localStorage.setItem(ACCENT_STORAGE_KEY, next);
+  const setAccent = useCallback((hex: string) => {
+    setAccentState(hex);
+    try {
+      window.localStorage.setItem(ACCENT_STORAGE_KEY, hex);
+    } catch {
+      // ignore
+    }
   }, []);
 
   return <AccentContext.Provider value={{ accent, setAccent }}>{children}</AccentContext.Provider>;
@@ -60,16 +65,27 @@ export function useAccent() {
   return ctx;
 }
 
-/** Inline, pre-hydration script that sets data-accent before first paint (no flash of default color). */
+/**
+ * Server-rendered theme stylesheet built from the signed-in user's saved
+ * color, so the very first paint is already in their colors on any device.
+ */
+export function ThemeStyle({ accent }: { accent?: string | null }) {
+  return (
+    <style
+      id={THEME_STYLE_ID}
+      data-source={accent ? "user" : "default"}
+      // eslint-disable-next-line react/no-danger
+      dangerouslySetInnerHTML={{ __html: buildThemeCss(resolveAccentHex(accent)) }}
+    />
+  );
+}
+
+/**
+ * For signed-out pages (landing, login): applies the theme last used on
+ * this device before first paint. Must render after <ThemeStyle />.
+ */
 export function AccentInitScript() {
-  const script = `
-    (function () {
-      try {
-        var stored = window.localStorage.getItem("${ACCENT_STORAGE_KEY}");
-        if (stored) document.documentElement.dataset.accent = stored;
-      } catch (e) {}
-    })();
-  `;
+  const script = `(function(){try{var el=document.getElementById("${THEME_STYLE_ID}");if(!el||el.getAttribute("data-source")==="user")return;var css=window.localStorage.getItem("${THEME_CSS_STORAGE_KEY}");if(css)el.textContent=css;}catch(e){}})();`;
   // eslint-disable-next-line react/no-danger
   return <script dangerouslySetInnerHTML={{ __html: script }} />;
 }

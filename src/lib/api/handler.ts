@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { ZodError } from "zod";
 import { DomainError } from "@/lib/domain/rules";
 import { UnauthorizedError } from "@/lib/auth/session";
+import { RateLimitError } from "@/lib/security/rate-limit";
 
 export class NotFoundError extends Error {
   constructor(message = "Not found") {
@@ -44,6 +45,16 @@ export function withErrorHandling<Args extends unknown[]>(
       }
       if (err instanceof NotFoundError) {
         return NextResponse.json({ error: err.message }, { status: 404 });
+      }
+      if (err instanceof RateLimitError) {
+        const minutes = Math.ceil(err.retryAfterSeconds / 60);
+        return NextResponse.json(
+          {
+            error: `Too many attempts. Try again in ${minutes} ${minutes === 1 ? "minute" : "minutes"}.`,
+            code: "rate_limited",
+          },
+          { status: 429, headers: { "Retry-After": String(err.retryAfterSeconds) } },
+        );
       }
       if (err instanceof ConflictError) {
         return NextResponse.json({ error: err.message }, { status: 409 });
