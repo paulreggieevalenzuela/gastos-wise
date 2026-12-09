@@ -31,6 +31,9 @@ const EQUIVALENT_NAMES: Record<string, string[]> = {
   "grab / taxi": ["grab", "taxi"],
   "rent & housing": ["rent", "housing"],
   "other expenses": ["other"],
+  investments: ["investment", "investing", "invest"],
+  crypto: ["crypto okx", "cryptocurrency"],
+  stocks: ["stock", "stock market"],
 };
 
 const norm = (s: string) => s.trim().toLowerCase();
@@ -138,4 +141,22 @@ export async function applyStarterDataSafely(userId: string): Promise<StarterDat
     console.error("[onboarding] Couldn't add starter data for", userId, err);
     return null;
   }
+}
+
+/**
+ * "Reset my data": wipes every wallet, transaction, budget, category and
+ * recurring entry, keeps the login and settings, and starts over with the
+ * starter Cash wallet and default categories — all in one transaction, so
+ * a failure leaves the data untouched.
+ */
+export async function resetUserData(userId: string): Promise<StarterDataResult> {
+  return db.transaction(async (tx) => {
+    await tx.delete(schema.transactions).where(eq(schema.transactions.userId, userId));
+    await tx.delete(schema.recurringTransactions).where(eq(schema.recurringTransactions.userId, userId));
+    await tx.delete(schema.budgets).where(eq(schema.budgets.userId, userId));
+    await tx.delete(schema.accounts).where(eq(schema.accounts.userId, userId));
+    await tx.delete(schema.categories).where(eq(schema.categories.userId, userId));
+    await tx.update(schema.users).set({ starterDataAppliedAt: null, updatedAt: new Date() }).where(eq(schema.users.id, userId));
+    return applyStarterData(userId, tx);
+  });
 }

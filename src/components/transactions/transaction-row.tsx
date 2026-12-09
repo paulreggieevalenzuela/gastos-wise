@@ -80,6 +80,7 @@ export function TransactionRow({
             "flex h-11 w-11 items-center justify-center rounded-2xl",
             isTransfer ? "bg-surface-raised text-ink-muted" : `${colors.bg} ${colors.text}`,
           )}
+          style={isTransfer ? undefined : colors.style}
         >
           <Icon size={19} />
         </div>

@@ -21,7 +21,7 @@ export function CategoryBadge({
   return (
     <span
       className={cn("flex shrink-0 items-center justify-center rounded-lg", colors.bg, colors.text, className)}
-      style={{ width: size, height: size }}
+      style={{ ...colors.style, width: size, height: size }}
     >
       <Icon size={Math.round(size * 0.55)} />
     </span>

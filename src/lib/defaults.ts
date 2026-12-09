@@ -67,6 +67,20 @@ export const DEFAULT_EXPENSE_CATEGORIES: DefaultCategory[] = [
   { name: "Entertainment", icon: "clapperboard", color: "fuchsia" },
   { name: "Education", icon: "graduation-cap", color: "sky" },
   { name: "Family & Gifts", icon: "gift", color: "rose" },
+  {
+    // Money put into investments counts as spending: it leaves your
+    // spendable money and isn't liquid (see docs in the roadmap).
+    name: "Investments",
+    icon: "trending-up",
+    color: "emerald",
+    children: [
+      { name: "Stocks", icon: "trending-up" },
+      { name: "Crypto", icon: "bitcoin" },
+      { name: "MP2 / Pag-IBIG", icon: "piggy-bank" },
+      { name: "Mutual Funds / UITF", icon: "landmark" },
+      { name: "Time Deposit", icon: "landmark" },
+    ],
+  },
   { name: "Other Expenses", icon: "circle", color: "slate" },
 ];
 

@@ -1,5 +1,5 @@
 import { InstitutionIcon } from "@/components/accounts/institution-icon";
-import { BalanceTag, displayBalance } from "@/components/accounts/balance-tag";
+import { BalanceTag, NotInSavingsTag, displayBalance } from "@/components/accounts/balance-tag";
 import { getInstitution } from "@/lib/institutions";
 import { cn, formatMoney } from "@/lib/utils";
 import type { AccountType } from "@/types/api";
@@ -14,6 +14,7 @@ export function WalletMiniCard({
   icon,
   balance,
   currency,
+  includeInSavings = true,
   className,
 }: {
   name: string;
@@ -21,6 +22,7 @@ export function WalletMiniCard({
   icon: string | null;
   balance: number;
   currency: string;
+  includeInSavings?: boolean;
   className?: string;
 }) {
   const inst = getInstitution(icon);
@@ -48,6 +50,7 @@ export function WalletMiniCard({
         <p className="flex items-center gap-1.5 text-xs font-semibold">
           <span className="truncate opacity-85">{name}</span>
           <BalanceTag type={type} balance={balance} className="shrink-0" />
+          <NotInSavingsTag show={!includeInSavings} className="shrink-0" />
         </p>
         <p className="gw-amount font-tabular truncate text-lg font-extrabold tracking-tight">
           {formatMoney(displayBalance(type, balance), currency)}

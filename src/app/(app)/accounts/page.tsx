@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useAccounts, useDeleteAccount, useUpdateAccount } from "@/hooks/use-accounts";
 import { AccountForm } from "@/components/accounts/account-form";
+import { FixBalanceForm } from "@/components/accounts/fix-balance-form";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Modal } from "@/components/ui/modal";
@@ -11,6 +12,7 @@ import { WalletStack } from "@/components/accounts/wallet-stack";
 import { ConfirmDialog, type ConfirmRequest } from "@/components/ui/confirm-dialog";
 import { Landmark, Plus } from "lucide-react";
 import { cn, formatMoney } from "@/lib/utils";
+import { savingsWallets, totalSavings } from "@/lib/balance";
 import type { ApiAccount } from "@/types/api";
 
 export default function AccountsPage() {
@@ -19,6 +21,7 @@ export default function AccountsPage() {
   const deleteMutation = useDeleteAccount();
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<ApiAccount | null>(null);
+  const [fixing, setFixing] = useState<ApiAccount | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
 
   async function toggleActive(account: ApiAccount) {
@@ -48,7 +51,9 @@ export default function AccountsPage() {
   }
 
   const active = (accounts ?? []).filter((a) => a.isActive);
-  const total = active.reduce((sum, a) => sum + a.balance, 0);
+  const counted = savingsWallets(active);
+  const total = totalSavings(counted);
+  const notCounted = active.length - counted.length;
   const currency = active[0]?.currency ?? "PHP";
 
   return (
@@ -60,7 +65,8 @@ export default function AccountsPage() {
             <span className="gw-amount font-tabular">{formatMoney(total, currency)}</span>
           </h1>
           <p className="text-xs font-medium text-ink-faint">
-            Savings · all {active.length} active {active.length === 1 ? "wallet" : "wallets"} added together
+            Savings · {counted.length} {counted.length === 1 ? "wallet" : "wallets"} added together
+            {notCounted > 0 && <> · {notCounted} not counted</>}
           </p>
         </div>
         <Button onClick={() => setModalOpen(true)}>
@@ -86,13 +92,23 @@ export default function AccountsPage() {
           action={<Button onClick={() => setModalOpen(true)}>Add wallet</Button>}
         />
       ) : (
-        <WalletStack accounts={accounts} onEdit={setEditing} onToggleActive={toggleActive} onDelete={remove} />
+        <WalletStack
+          accounts={accounts}
+          onEdit={setEditing}
+          onFixBalance={setFixing}
+          onToggleActive={toggleActive}
+          onDelete={remove}
+        />
       )}
 
       <ConfirmDialog request={confirm} onClose={() => setConfirm(null)} />
 
       <Modal open={modalOpen} onClose={() => setModalOpen(false)} title="Add wallet">
         <AccountForm onDone={() => setModalOpen(false)} />
+      </Modal>
+
+      <Modal open={Boolean(fixing)} onClose={() => setFixing(null)} title="Fix balance">
+        {fixing && <FixBalanceForm account={fixing} onDone={() => setFixing(null)} />}
       </Modal>
 
       <Modal open={Boolean(editing)} onClose={() => setEditing(null)} title="Edit wallet">

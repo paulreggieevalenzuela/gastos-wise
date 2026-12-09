@@ -8,7 +8,8 @@ import { Picker } from "@/components/ui/picker";
 import { IconTile } from "@/components/ui/icon-tile";
 import { CategoryBadge } from "@/components/categories/category-badge";
 import { Layers } from "lucide-react";
-import { CATEGORY_COLOR_OPTIONS, getCategoryColorClasses } from "@/lib/category-colors";
+import { CATEGORY_COLOR_OPTIONS, getCategoryColorClasses, isCustomCategoryColor } from "@/lib/category-colors";
+import { Check } from "lucide-react";
 import { CATEGORY_ICON_OPTIONS, getCategoryIcon, guessCategoryIcon } from "@/lib/icons";
 import type { ApiCategory, CategoryType } from "@/types/api";
 
@@ -28,7 +29,14 @@ export function CategoryForm({
   const [icon, setIcon] = useState(category?.icon ?? "circle");
   // Until someone taps an icon, keep suggesting one from the name they type.
   const [iconTouched, setIconTouched] = useState(Boolean(category));
-  const [color, setColor] = useState(category?.color ?? "slate");
+  const [color, setColorState] = useState(category?.color ?? "slate");
+  const customColor = isCustomCategoryColor(color) ? color : null;
+  // The hex box is edited freely; only valid codes become the color.
+  const [hexDraft, setHexDraft] = useState(customColor ?? "");
+  function setColor(next: string) {
+    setColorState(next);
+    if (isCustomCategoryColor(next)) setHexDraft(next.toUpperCase());
+  }
   const [parentId, setParentId] = useState(category?.parentId ?? "");
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -135,7 +143,7 @@ export function CategoryForm({
 
       <div>
         <Label>Color</Label>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           {CATEGORY_COLOR_OPTIONS.map((opt) => {
             const classes = getCategoryColorClasses(opt);
             return (
@@ -144,6 +152,7 @@ export function CategoryForm({
                 type="button"
                 onClick={() => setColor(opt)}
                 aria-pressed={color === opt}
+                aria-label={`Use ${opt}`}
                 className={`gw-press h-8 w-8 rounded-full ${classes.dot} ${
                   color === opt ? "ring-2 ring-ink ring-offset-2 ring-offset-surface" : ""
                 }`}
@@ -151,7 +160,52 @@ export function CategoryForm({
               />
             );
           })}
+
+          {/* Any color: the rainbow ring opens the device's color picker. */}
+          <label
+            title="Pick any color"
+            className={`gw-press relative flex h-8 w-8 cursor-pointer items-center justify-center rounded-full p-[3px] ${
+              customColor ? "ring-2 ring-ink ring-offset-2 ring-offset-surface" : ""
+            }`}
+            style={{
+              background:
+                "conic-gradient(from 0deg, #ef4444, #f59e0b, #eab308, #22c55e, #06b6d4, #3b82f6, #8b5cf6, #ec4899, #ef4444)",
+            }}
+          >
+            <span
+              className="flex h-full w-full items-center justify-center rounded-full border-2 border-surface"
+              style={{ backgroundColor: customColor ?? "rgb(var(--color-surface))" }}
+            >
+              {customColor && <Check size={12} strokeWidth={3} className="text-white mix-blend-difference" />}
+            </span>
+            <input
+              type="color"
+              value={customColor ?? "#6b7280"}
+              onChange={(e) => setColor(e.target.value.toUpperCase())}
+              aria-label="Pick a custom color"
+              className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+            />
+          </label>
         </div>
+        {customColor && (
+          <div className="gw-fade mt-2.5 flex items-center gap-2">
+            <input
+              value={hexDraft}
+              onChange={(e) => {
+                const v = e.target.value.toUpperCase();
+                setHexDraft(v);
+                const withHash = v.startsWith("#") ? v : `#${v}`;
+                if (isCustomCategoryColor(withHash)) setColor(withHash);
+              }}
+              maxLength={7}
+              spellCheck={false}
+              aria-label="Custom color hex code"
+              className="h-9 w-28 rounded-lg border border-border bg-surface px-3 font-mono text-base uppercase text-ink focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/25 sm:text-xs"
+            />
+            <span className="text-xs font-medium text-ink-faint">Preview</span>
+            <CategoryBadge icon={icon} name={name} color={customColor} size={32} />
+          </div>
+        )}
       </div>
 
       <FieldError>{error ?? undefined}</FieldError>

@@ -213,3 +213,10 @@ export async function deleteAccount(userId: string, password: string): Promise<"
   await db.delete(schema.users).where(eq(schema.users.id, userId));
   return "deleted";
 }
+
+/** Checks the signed-in person's password before a destructive action. */
+export async function confirmPassword(userId: string, password: string): Promise<boolean> {
+  const user = await db.query.users.findFirst({ where: (u, { eq: eqOp }) => eqOp(u.id, userId) });
+  if (!user) throw new NotFoundError("Account not found");
+  return verifyPassword(password, user.passwordHash);
+}

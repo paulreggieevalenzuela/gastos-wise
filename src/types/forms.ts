@@ -11,6 +11,7 @@ export interface AccountFormPayload {
   icon?: string | null;
   initialBalance: number;
   currency?: string;
+  includeInSavings?: boolean;
 }
 
 export interface CategoryFormPayload {

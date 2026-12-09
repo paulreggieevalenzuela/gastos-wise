@@ -16,6 +16,7 @@ export interface ApiAccount {
   initialBalance: number;
   balance: number;
   isActive: boolean;
+  includeInSavings: boolean;
   sortOrder: number;
 }
 

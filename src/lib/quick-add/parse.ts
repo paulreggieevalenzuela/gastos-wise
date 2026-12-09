@@ -179,6 +179,16 @@ function findAccounts(text: string, accounts: QuickAddAccount[]): AccountHit[] {
   return hits.filter((h, i) => i === 0 || h.index !== hits[i - 1]!.index);
 }
 
+/** Words → category-name prefixes, checked when no category name appears in the phrase. */
+const CATEGORY_SYNONYMS: [RegExp, string[]][] = [
+  [/\bmp2\b|\bpag-?ibig mp2\b/, ["mp2"]],
+  [/\buitf\b|\bmutual funds?\b/, ["mutual fund", "uitf"]],
+  [/\btime deposit\b/, ["time deposit"]],
+  [/\b(?:stocks?|shares|pse|col financial|gotrade)\b/, ["stock"]],
+  [/\b(?:crypto|bitcoin|btc|eth|usdt|okx|binance)\b/, ["crypto"]],
+  [/\b(?:invest|invested|investment|investments|nag-?invest)\b/, ["investment"]],
+];
+
 function findCategory(
   text: string,
   words: string[],
@@ -192,6 +202,17 @@ function findCategory(
     .filter((c) => wordRegex(c.name.toLowerCase()).test(text))
     .sort((a, b) => Number(Boolean(b.parentId)) - Number(Boolean(a.parentId)) || b.name.length - a.name.length);
   if (byName[0]) return { id: byName[0].id, phrase: byName[0].name.toLowerCase() };
+
+  // 1b) Everyday words for categories whose names don't appear as typed
+  //     ("mp2 1000" → MP2 / Pag-IBIG, "okx 5k" → Crypto / Crypto OKX).
+  for (const [pattern, prefixes] of CATEGORY_SYNONYMS) {
+    const m = pattern.exec(text);
+    if (!m) continue;
+    const match = pool
+      .filter((c) => prefixes.some((p) => c.name.toLowerCase().startsWith(p)))
+      .sort((a, b) => Number(Boolean(b.parentId)) - Number(Boolean(a.parentId)));
+    if (match[0]) return { id: match[0].id, phrase: m[0] };
+  }
 
   // 2) A word hints at a kind of spending (jollibee → restaurants, meralco → bolt).
   for (const word of words) {

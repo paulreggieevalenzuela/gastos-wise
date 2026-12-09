@@ -1,6 +1,8 @@
 import { and, eq } from "drizzle-orm";
 import { db } from "@/lib/db/client";
-import { accounts, transactions } from "@/lib/db/schema";
+import { accounts, categories, transactions } from "@/lib/db/schema";
+import { planBalanceFix, type BalanceFixMethod } from "@/lib/domain/balance-fix";
+import { createTransaction } from "@/lib/services/transactions";
 import { calculateAccountBalance } from "@/lib/domain/balance";
 import { fromCents, toCents } from "@/lib/domain/money";
 import type { DomainTransaction } from "@/lib/domain/types";
@@ -29,6 +31,7 @@ export interface AccountWithBalance {
   initialBalance: number;
   balance: number;
   isActive: boolean;
+  includeInSavings: boolean;
   sortOrder: number;
 }
 
@@ -59,6 +62,7 @@ export async function listAccounts(userId: string, includeInactive = false): Pro
         initialBalance: Number(a.initialBalance),
         balance: fromCents(balanceCents),
         isActive: a.isActive,
+        includeInSavings: a.includeInSavings,
         sortOrder: a.sortOrder,
       };
     });
@@ -82,6 +86,7 @@ export async function createAccount(userId: string, input: CreateAccountInput) {
       icon: input.icon ?? null,
       currency: input.currency,
       initialBalance: input.initialBalance.toFixed(2),
+      includeInSavings: input.includeInSavings ?? true,
     })
     .returning();
   return account;
@@ -102,6 +107,7 @@ export async function updateAccount(userId: string, id: string, input: UpdateAcc
       ...(input.currency !== undefined ? { currency: input.currency } : {}),
       ...(input.initialBalance !== undefined ? { initialBalance: input.initialBalance.toFixed(2) } : {}),
       ...(input.isActive !== undefined ? { isActive: input.isActive } : {}),
+      ...(input.includeInSavings !== undefined ? { includeInSavings: input.includeInSavings } : {}),
       ...(input.sortOrder !== undefined ? { sortOrder: input.sortOrder } : {}),
       updatedAt: new Date(),
     })
@@ -127,4 +133,60 @@ export async function deleteAccount(userId: string, id: string) {
   }
 
   await db.delete(accounts).where(and(eq(accounts.id, id), eq(accounts.userId, userId)));
+}
+
+/**
+ * Makes a wallet's balance match reality (see src/lib/domain/balance-fix.ts
+ * for the two methods). Returns the plan that was applied.
+ */
+export async function fixAccountBalance(
+  userId: string,
+  id: string,
+  input: { actualBalance: number; method: BalanceFixMethod },
+) {
+  const account = await getAccount(userId, id);
+  const plan = planBalanceFix(account, input.actualBalance);
+  if (plan.difference === 0) return { plan, applied: false as const };
+
+  if (input.method === "starting") {
+    await db
+      .update(accounts)
+      .set({ initialBalance: plan.newInitialBalance.toFixed(2), updatedAt: new Date() })
+      .where(and(eq(accounts.id, id), eq(accounts.userId, userId)));
+    return { plan, applied: true as const };
+  }
+
+  const type = plan.transactionType!;
+  const name = type === "INCOME" ? "Other Income" : "Other Expenses";
+  // Prefer the starter "Other …" category; create it if the user deleted it.
+  let category = await db.query.categories.findFirst({
+    where: (c, { and: andOp, eq: eqOp }) =>
+      andOp(eqOp(c.userId, userId), eqOp(c.type, type), eqOp(c.name, name), eqOp(c.isArchived, false)),
+  });
+  if (!category) {
+    [category] = await db
+      .insert(categories)
+      .values({
+        id: createId(),
+        userId,
+        name,
+        type,
+        icon: type === "INCOME" ? "circle-plus" : "circle",
+        color: "slate",
+      })
+      .returning();
+  }
+
+  await createTransaction(userId, {
+    type,
+    currency: account.currency,
+    accountId: id,
+    categoryId: category!.id,
+    amount: plan.transactionAmount,
+    transactionDate: new Date(),
+    description: "Balance adjustment",
+    merchant: null,
+    notes: null,
+  });
+  return { plan, applied: true as const };
 }

@@ -169,4 +169,27 @@ describe("parseQuickAdd", () => {
       expect(p("got paid 5000 bdo")).toMatchObject({ type: "INCOME" });
     });
   });
+
+  describe("investments (counted as spending)", () => {
+    const inv: QuickAddCategory[] = [
+      ...categories,
+      { id: "investments", name: "Investments", type: "EXPENSE", icon: "trending-up" },
+      { id: "stocks", name: "Stocks", type: "EXPENSE", icon: "trending-up", parentId: "investments" },
+      { id: "crypto", name: "Crypto OKX", type: "EXPENSE", icon: "bitcoin", parentId: "investments" },
+      { id: "mp2", name: "MP2 / Pag-IBIG", type: "EXPENSE", icon: "piggy-bank", parentId: "investments" },
+      { id: "uitf", name: "Mutual Funds / UITF", type: "EXPENSE", icon: "landmark", parentId: "investments" },
+    ];
+    const q = (text: string) => parseQuickAdd(text, accounts, inv, { defaultAccountId: "cash" });
+
+    it.each([
+      ["mp2 1000 bdo", "mp2"],
+      ["okx 5k gcash", "crypto"],
+      ["bitcoin 2,000", "crypto"],
+      ["stocks 3000 bdo", "stocks"],
+      ["uitf 10k bdo", "uitf"],
+      ["invest 5000 bdo", "investments"],
+    ])("%s → %s, as an expense", (text, categoryId) => {
+      expect(q(text)).toMatchObject({ type: "EXPENSE", categoryId, complete: true });
+    });
+  });
 });

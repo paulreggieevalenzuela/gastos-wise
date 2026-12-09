@@ -66,7 +66,7 @@ export function WalletCard({
       </div>
 
       <p className="relative mt-4 text-[11px] font-semibold uppercase tracking-[0.18em] opacity-70">
-        All {accountCount} {accountCount === 1 ? "wallet" : "wallets"} · this month
+        {accountCount} {accountCount === 1 ? "wallet" : "wallets"} in Savings · this month
       </p>
     </div>
   );

@@ -2,13 +2,19 @@ import { AlertTriangle } from "lucide-react";
 import { savingsAfter, totalSavings } from "@/lib/balance";
 import { formatMoney } from "@/lib/utils";
 
-/** Where a new expense would leave Savings, if that's below zero. */
+/**
+ * Where a new expense would leave Savings, if that's below zero. Spending
+ * from a wallet that isn't counted in Savings doesn't change Savings.
+ */
 export function projectSavings(
-  accounts: { balance: number }[] | undefined,
+  accounts: { id: string; balance: number; includeInSavings?: boolean; isActive?: boolean }[] | undefined,
   type: "INCOME" | "EXPENSE" | "TRANSFER",
   amount: number | null,
+  accountId?: string | null,
 ): number | null {
   if (!accounts || accounts.length === 0) return null;
+  const from = accounts.find((a) => a.id === accountId);
+  if (from && from.includeInSavings === false) return null;
   const after = savingsAfter(totalSavings(accounts), { type, amount });
   return after !== null && after < 0 ? after : null;
 }

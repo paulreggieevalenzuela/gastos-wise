@@ -1,9 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { Archive, ArchiveRestore, Nfc, Pencil, Trash2 } from "lucide-react";
+import { Archive, ArchiveRestore, Nfc, Pencil, Scale, Trash2 } from "lucide-react";
 import { InstitutionIcon } from "@/components/accounts/institution-icon";
-import { BalanceTag, displayBalance } from "@/components/accounts/balance-tag";
+import { BalanceTag, NotInSavingsTag, displayBalance } from "@/components/accounts/balance-tag";
 import { Button } from "@/components/ui/button";
 import { getInstitution } from "@/lib/institutions";
 import { cn, formatMoney } from "@/lib/utils";
@@ -41,6 +41,7 @@ export function WalletCard({ account, raised = false }: { account: ApiAccount; r
           <p className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.16em]">
             <span className="opacity-70">{account.type.replace("_", " ").toLowerCase()}</span>
             <BalanceTag type={account.type} balance={account.balance} />
+            <NotInSavingsTag show={!account.includeInSavings} />
           </p>
         </div>
         <p className="gw-amount font-tabular shrink-0 text-lg font-extrabold tracking-tight">
@@ -71,11 +72,13 @@ export function WalletCard({ account, raised = false }: { account: ApiAccount; r
 function Actions({
   account,
   onEdit,
+  onFixBalance,
   onToggleActive,
   onDelete,
 }: {
   account: ApiAccount;
   onEdit: (a: ApiAccount) => void;
+  onFixBalance: (a: ApiAccount) => void;
   onToggleActive: (a: ApiAccount) => void;
   onDelete: (a: ApiAccount) => void;
 }) {
@@ -84,6 +87,11 @@ function Actions({
       <Button size="sm" variant="ghost" onClick={() => onEdit(account)}>
         <Pencil size={14} /> Edit
       </Button>
+      {account.isActive && (
+        <Button size="sm" variant="ghost" onClick={() => onFixBalance(account)}>
+          <Scale size={14} /> Fix balance
+        </Button>
+      )}
       <Button size="sm" variant="ghost" onClick={() => onToggleActive(account)}>
         {account.isActive ? <Archive size={14} /> : <ArchiveRestore size={14} />}
         {account.isActive ? "Archive" : "Restore"}
@@ -109,11 +117,13 @@ function Actions({
 export function WalletStack({
   accounts,
   onEdit,
+  onFixBalance,
   onToggleActive,
   onDelete,
 }: {
   accounts: ApiAccount[];
   onEdit: (a: ApiAccount) => void;
+  onFixBalance: (a: ApiAccount) => void;
   onToggleActive: (a: ApiAccount) => void;
   onDelete: (a: ApiAccount) => void;
 }) {
@@ -150,7 +160,13 @@ export function WalletStack({
               </button>
               {isOpen && (
                 <div className="gw-fade mt-2 rounded-2xl border border-border bg-surface px-2 py-1.5 shadow-card">
-                  <Actions account={account} onEdit={onEdit} onToggleActive={onToggleActive} onDelete={onDelete} />
+                  <Actions
+                    account={account}
+                    onEdit={onEdit}
+                    onFixBalance={onFixBalance}
+                    onToggleActive={onToggleActive}
+                    onDelete={onDelete}
+                  />
                 </div>
               )}
             </div>
@@ -169,7 +185,13 @@ export function WalletStack({
               <WalletCard account={account} raised />
             </div>
             <div className="mt-2 px-1">
-              <Actions account={account} onEdit={onEdit} onToggleActive={onToggleActive} onDelete={onDelete} />
+              <Actions
+                    account={account}
+                    onEdit={onEdit}
+                    onFixBalance={onFixBalance}
+                    onToggleActive={onToggleActive}
+                    onDelete={onDelete}
+                  />
             </div>
           </div>
         ))}

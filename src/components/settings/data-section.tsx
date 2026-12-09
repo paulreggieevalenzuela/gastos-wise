@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Download, FileJson, FileSpreadsheet, Trash2 } from "lucide-react";
+import { Download, FileJson, FileSpreadsheet, RotateCcw, Trash2 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input, FieldError, Label } from "@/components/ui/input";
@@ -39,7 +39,7 @@ function ExportLink({
 
 /** Settings → "Your data": export everything, or delete the account. */
 export function DataSection({ username }: { username?: string }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState<"reset" | "delete" | null>(null);
 
   return (
     <>
@@ -68,6 +68,21 @@ export function DataSection({ username }: { username?: string }) {
         </CardContent>
       </Card>
 
+      <Card>
+        <CardHeader>
+          <CardTitle>Reset data</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          <p className="text-sm text-ink-muted">
+            Start fresh but keep your account. Deletes all wallets, transactions, budgets and categories, then gives
+            you a new Cash wallet and the default categories. Your login, theme and settings stay.
+          </p>
+          <Button variant="secondary" onClick={() => setOpen("reset")}>
+            <RotateCcw size={16} /> Reset my data
+          </Button>
+        </CardContent>
+      </Card>
+
       <Card className="border-negative/30">
         <CardHeader>
           <CardTitle>Delete account</CardTitle>
@@ -77,25 +92,88 @@ export function DataSection({ username }: { username?: string }) {
             Permanently deletes your account and everything in it — wallets, transactions, categories and budgets.
             This can&rsquo;t be undone, so download a backup first.
           </p>
-          <Button variant="secondary" className="text-negative hover:border-negative/40" onClick={() => setOpen(true)}>
+          <Button variant="secondary" className="text-negative hover:border-negative/40" onClick={() => setOpen("delete")}>
             <Trash2 size={16} /> Delete my account
           </Button>
         </CardContent>
       </Card>
 
-      <Modal open={open} onClose={() => setOpen(false)} title="Delete your account?">
-        {open && <DeleteAccountForm username={username} onCancel={() => setOpen(false)} />}
+      <Modal open={open === "reset"} onClose={() => setOpen(null)} title="Reset all your data?">
+        {open === "reset" && (
+          <ConfirmWithPasswordForm
+            word="RESET"
+            endpoint="/api/v1/account/reset"
+            intro={
+              <>
+                This deletes every wallet, transaction, budget and category in{" "}
+                <span className="font-extrabold">{username ?? "your account"}</span>. You&rsquo;ll start again with a
+                Cash wallet and the default categories. It can&rsquo;t be undone.
+              </>
+            }
+            submitLabel="Reset data"
+            busyLabel="Resetting…"
+            onSuccess={() => {
+              clearLocalLeftovers();
+              // Full reload: every cached list belongs to the old data.
+              window.location.replace("/dashboard");
+            }}
+            onCancel={() => setOpen(null)}
+          />
+        )}
+      </Modal>
+
+      <Modal open={open === "delete"} onClose={() => setOpen(null)} title="Delete your account?">
+        {open === "delete" && (
+          <ConfirmWithPasswordForm
+            word="DELETE"
+            endpoint="/api/v1/account/delete"
+            intro={
+              <>
+                This permanently deletes <span className="font-extrabold">{username ?? "your account"}</span> and all of
+                its data. It can&rsquo;t be recovered.
+              </>
+            }
+            submitLabel="Delete forever"
+            busyLabel="Deleting…"
+            onSuccess={() => {
+              clearLocalLeftovers();
+              window.location.replace("/login?deleted=1");
+            }}
+            onCancel={() => setOpen(null)}
+          />
+        )}
       </Modal>
     </>
   );
 }
 
-function DeleteAccountForm({ username, onCancel }: { username?: string; onCancel: () => void }) {
+/**
+ * Password + type-a-word confirmation for destructive actions (reset data,
+ * delete account). Cancel has focus, so a stray Enter does nothing.
+ */
+function ConfirmWithPasswordForm({
+  word,
+  endpoint,
+  intro,
+  submitLabel,
+  busyLabel,
+  onSuccess,
+  onCancel,
+}: {
+  word: "RESET" | "DELETE";
+  endpoint: string;
+  intro: React.ReactNode;
+  submitLabel: string;
+  busyLabel: string;
+  onSuccess: () => void;
+  onCancel: () => void;
+}) {
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const ready = password.length > 0 && confirm.trim().toUpperCase() === "DELETE";
+  const ready = password.length > 0 && confirm.trim().toUpperCase() === word;
+  const id = word.toLowerCase();
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -103,19 +181,18 @@ function DeleteAccountForm({ username, onCancel }: { username?: string; onCancel
     setBusy(true);
     setError(null);
     try {
-      const res = await fetch("/api/v1/account/delete", {
+      const res = await fetch(endpoint, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ password, confirm: "DELETE" }),
+        body: JSON.stringify({ password, confirm: word }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setError(data.error ?? "Couldn't delete the account. Try again.");
+        setError(data.error ?? "Something went wrong. Try again.");
         setBusy(false);
         return;
       }
-      // Full reload: every cached query belongs to an account that's gone.
-      window.location.replace("/login?deleted=1");
+      onSuccess();
     } catch {
       setError("Couldn't reach the server. Check your connection and try again.");
       setBusy(false);
@@ -125,28 +202,27 @@ function DeleteAccountForm({ username, onCancel }: { username?: string; onCancel
   return (
     <form onSubmit={submit} className="space-y-4">
       <div className="rounded-2xl bg-negative-soft p-3.5 text-sm text-ink">
-        This permanently deletes <span className="font-extrabold">{username ?? "your account"}</span> and all of its
-        data. It can&rsquo;t be recovered.{" "}
+        {intro}{" "}
         <a href="/api/v1/export?format=json" download className="font-bold text-accent underline underline-offset-2">
           Download a backup
         </a>{" "}
         first if you might want it later.
       </div>
       <div>
-        <Label htmlFor="delete-password">Your password</Label>
+        <Label htmlFor={`${id}-password`}>Your password</Label>
         <PasswordInput
-          id="delete-password"
+          id={`${id}-password`}
           autoComplete="current-password"
           value={password}
           onChange={(e) => setPassword(e.target.value)}
         />
       </div>
       <div>
-        <Label htmlFor="delete-confirm">
-          Type <span className="font-mono font-bold text-ink">DELETE</span> to confirm
+        <Label htmlFor={`${id}-confirm`}>
+          Type <span className="font-mono font-bold text-ink">{word}</span> to confirm
         </Label>
         <Input
-          id="delete-confirm"
+          id={`${id}-confirm`}
           value={confirm}
           onChange={(e) => setConfirm(e.target.value)}
           autoComplete="off"
@@ -160,9 +236,19 @@ function DeleteAccountForm({ username, onCancel }: { username?: string; onCancel
           Cancel
         </Button>
         <Button type="submit" variant="danger" disabled={!ready || busy}>
-          {busy ? "Deleting…" : "Delete forever"}
+          {busy ? busyLabel : submitLabel}
         </Button>
       </div>
     </form>
   );
+}
+
+/** Per-device leftovers that belong to the old data. */
+function clearLocalLeftovers() {
+  try {
+    localStorage.removeItem("gw:last-wallet");
+    localStorage.removeItem("gw:getting-started-dismissed");
+  } catch {
+    /* fine */
+  }
 }

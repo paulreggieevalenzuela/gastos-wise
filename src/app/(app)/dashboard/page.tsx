@@ -66,7 +66,7 @@ export default async function DashboardPage() {
             income={summary.income}
             expense={summary.expense}
             currency={currency}
-            accountCount={summary.accounts.length}
+            accountCount={summary.savingsAccountCount}
           />
         </div>
         <div className="lg:col-span-3">
@@ -104,6 +104,7 @@ export default async function DashboardPage() {
                 icon={account.icon}
                 balance={account.balance}
                 currency={account.currency}
+                includeInSavings={account.includeInSavings}
                 className="w-[70%] shrink-0 snap-start sm:w-[45%] md:w-auto"
               />
             ))}

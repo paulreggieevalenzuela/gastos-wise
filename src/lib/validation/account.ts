@@ -8,6 +8,7 @@ export const createAccountSchema = z.object({
   icon: z.string().trim().max(32).nullable().optional(),
   currency: z.string().trim().length(3).default("PHP"),
   initialBalance: z.coerce.number().finite().default(0),
+  includeInSavings: z.boolean().optional(),
 });
 
 export const updateAccountSchema = createAccountSchema.partial().extend({

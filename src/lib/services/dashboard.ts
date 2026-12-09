@@ -1,3 +1,4 @@
+import { savingsWallets } from "@/lib/balance";
 import { differenceInCalendarDays, endOfMonth, format, startOfDay, startOfMonth, subDays, subMonths } from "date-fns";
 import { db } from "@/lib/db/client";
 import { listAccounts } from "@/lib/services/accounts";
@@ -49,7 +50,9 @@ export async function getDashboardSummary(userId: string, reference: Date = new 
     (t) => t.transactionDate >= monthStart && t.transactionDate <= monthEnd,
   );
 
-  const totalBalance = fromCents(accounts.reduce((sum, a) => sum + Math.round(a.balance * 100), 0));
+  // Savings: only wallets that count toward it (see "Include in Savings").
+  const savingsAccounts = savingsWallets(accounts);
+  const totalBalance = fromCents(savingsAccounts.reduce((sum, a) => sum + Math.round(a.balance * 100), 0));
   const monthTotals = calculatePeriodTotals(thisMonthTx);
   const categoryBreakdown = calculateCategoryBreakdown(thisMonthTx, "EXPENSE").map((c) => ({
     categoryId: c.categoryId,
@@ -78,8 +81,12 @@ export async function getDashboardSummary(userId: string, reference: Date = new 
 
   // Spending meter: measured against the month's budgets if any are set,
   // otherwise against this month's income.
-  const monthlyBudgetTotal = budgets
-    .filter((b) => b.period === "MONTHLY")
+  // A subcategory budget inside a budgeted parent is already part of the
+  // parent's amount — don't count it twice.
+  const monthly = budgets.filter((b) => b.period === "MONTHLY");
+  const budgetedIds = new Set(monthly.map((b) => b.categoryId));
+  const monthlyBudgetTotal = monthly
+    .filter((b) => !(b.category?.parentId && budgetedIds.has(b.category.parentId)))
     .reduce((sum, b) => sum + b.amount, 0);
   const monthIncome = fromCents(monthTotals.incomeCents);
   const monthExpense = fromCents(monthTotals.expenseCents);
@@ -127,6 +134,7 @@ export async function getDashboardSummary(userId: string, reference: Date = new 
     },
     lastPurchase,
     totalBalance,
+    savingsAccountCount: savingsAccounts.length,
     accounts,
     income: fromCents(monthTotals.incomeCents),
     expense: fromCents(monthTotals.expenseCents),

@@ -6,7 +6,12 @@ export const createCategorySchema = z.object({
   name: z.string().trim().min(1, "Name is required").max(60),
   type: z.enum(CATEGORY_TYPES),
   icon: z.string().trim().min(1).max(40).default("circle"),
-  color: z.string().trim().min(1).max(40).default("slate"),
+  // A preset name ("amber") or a custom "#RRGGBB" from the color picker.
+  color: z
+    .string()
+    .trim()
+    .regex(/^(#[0-9a-fA-F]{6}|[a-z]{3,20})$/, "Pick a color")
+    .default("slate"),
   parentId: z.string().nullable().optional(),
 });
 

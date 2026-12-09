@@ -37,3 +37,15 @@ export function useDeleteAccount() {
     onSuccess: () => qc.invalidateQueries({ queryKey: KEY }),
   });
 }
+
+export function useFixBalance() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, actualBalance, method }: { id: string; actualBalance: number; method: "starting" | "transaction" }) =>
+      api.post(`/api/v1/accounts/${id}/fix-balance`, { actualBalance, method }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: KEY });
+      qc.invalidateQueries({ queryKey: ["transactions"] });
+    },
+  });
+}

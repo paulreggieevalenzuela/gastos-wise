@@ -115,7 +115,7 @@ export function QuickAdd({
   const catColors = getCategoryColorClasses(category?.color);
   const hasInput = text.trim().length > 0;
   const noWallets = accounts !== undefined && accounts.length === 0;
-  const overdraftAfter = draft.complete ? projectSavings(accounts, draft.type, draft.amount) : null;
+  const overdraftAfter = draft.complete ? projectSavings(accounts, draft.type, draft.amount, draft.accountId) : null;
   const missing: string[] = [];
   if (draft.amount === null) missing.push("an amount (like \u201c250\u201d)");
   if (!draft.accountId) missing.push("a wallet");
@@ -357,7 +357,10 @@ export function QuickAdd({
                   category ? "bg-surface text-ink" : "bg-warning-soft text-warning",
                 )}
               >
-                <span className={cn("flex h-5 w-5 items-center justify-center rounded-full", category ? `${catColors.bg} ${catColors.text}` : "")}>
+                <span
+                  className={cn("flex h-5 w-5 items-center justify-center rounded-full", category ? `${catColors.bg} ${catColors.text}` : "")}
+                  style={category ? catColors.style : undefined}
+                >
                   <CategoryIcon size={12} />
                 </span>
                 {category ? category.name : "Pick a category"}

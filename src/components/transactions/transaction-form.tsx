@@ -121,7 +121,7 @@ export function TransactionForm({
 
   // New expenses only: an edit's old amount is already in Savings.
   const selectedAccount = accounts?.find((a) => a.id === accountId);
-  const overdraftAfter = isEdit ? null : projectSavings(accounts, type, Number(amount) || null);
+  const overdraftAfter = isEdit ? null : projectSavings(accounts, type, Number(amount) || null, accountId);
 
   useEffect(() => {
     if (!accountId && accounts?.[0]) setAccountId(defaultWalletId(accounts) ?? accounts[0].id);
@@ -272,7 +272,10 @@ export function TransactionForm({
                     selected ? "border-accent bg-accent-soft ring-2 ring-accent/20" : "border-border bg-surface hover:border-border-strong",
                   )}
                 >
-                  <span className={`flex h-9 w-9 items-center justify-center rounded-xl ${colors.bg} ${colors.text}`}>
+                  <span
+                    className={`flex h-9 w-9 items-center justify-center rounded-xl ${colors.bg} ${colors.text}`}
+                    style={colors.style}
+                  >
                     <Icon size={17} />
                   </span>
                   <span className="line-clamp-2 text-[11px] font-semibold leading-tight text-ink">{c.name}</span>

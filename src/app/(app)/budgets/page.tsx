@@ -58,7 +58,10 @@ export default function BudgetsPage() {
                 <CardContent className="space-y-4">
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-3">
-                      <div className={`flex h-11 w-11 items-center justify-center rounded-2xl ${colors.bg} ${colors.text}`}>
+                      <div
+                        className={`flex h-11 w-11 items-center justify-center rounded-2xl ${colors.bg} ${colors.text}`}
+                        style={colors.style}
+                      >
                         <Icon size={19} />
                       </div>
                       <div>
@@ -80,7 +83,7 @@ export default function BudgetsPage() {
                     <div className="h-2.5 overflow-hidden rounded-full bg-surface-raised">
                       <div
                         className={cn("lp-grow-x h-full rounded-full", barColor)}
-                        style={{ width: `${Math.min(100, budget.usagePercent)}%` }}
+                        style={{ ...colors.style, width: `${Math.min(100, budget.usagePercent)}%` }}
                       />
                     </div>
                     <p className="mt-1.5 text-xs text-ink-muted">

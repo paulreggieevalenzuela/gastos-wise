@@ -5,6 +5,7 @@ import { useCreateAccount, useUpdateAccount } from "@/hooks/use-accounts";
 import { Button } from "@/components/ui/button";
 import { Input, Label, FieldError } from "@/components/ui/input";
 import { Picker } from "@/components/ui/picker";
+import { Switch } from "@/components/ui/switch";
 import { IconTile } from "@/components/ui/icon-tile";
 import { ACCOUNT_TYPE_ICONS } from "@/lib/icons";
 import { InstitutionIcon } from "@/components/accounts/institution-icon";
@@ -37,6 +38,7 @@ export function AccountForm({ account, onDone }: { account?: ApiAccount; onDone:
   const [initialBalance, setInitialBalance] = useState(
     account ? String(account.initialBalance) : "0",
   );
+  const [includeInSavings, setIncludeInSavings] = useState(account?.includeInSavings ?? true);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
@@ -66,6 +68,7 @@ export function AccountForm({ account, onDone }: { account?: ApiAccount; onDone:
         type,
         icon: institutionKey === "custom" ? null : institutionKey,
         initialBalance: Number(initialBalance) || 0,
+        includeInSavings,
       };
       if (isEdit && account) {
         await updateMutation.mutateAsync({ id: account.id, input: payload });
@@ -141,6 +144,13 @@ export function AccountForm({ account, onDone }: { account?: ApiAccount; onDone:
           </p>
         )}
       </div>
+      <Switch
+        id="includeInSavings"
+        checked={includeInSavings}
+        onChange={setIncludeInSavings}
+        label="Count in Savings"
+        hint="Turn off for money you don’t spend from — an emergency fund, crypto, investments. It stays listed here but isn’t added to your Savings total."
+      />
       <FieldError>{error ?? undefined}</FieldError>
       <div className="flex justify-end gap-2 pt-2">
         <Button type="button" variant="secondary" onClick={onDone}>

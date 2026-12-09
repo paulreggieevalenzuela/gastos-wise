@@ -1,4 +1,4 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import {
   endOfMonth,
   endOfWeek,
@@ -8,7 +8,7 @@ import {
   startOfYear,
 } from "date-fns";
 import { db } from "@/lib/db/client";
-import { budgets, transactions } from "@/lib/db/schema";
+import { budgets, categories, transactions } from "@/lib/db/schema";
 import { calculateBudgetUsage } from "@/lib/domain/budget";
 import { fromCents, toCents } from "@/lib/domain/money";
 import { NotFoundError } from "@/lib/api/handler";
@@ -34,14 +34,23 @@ export async function listBudgetsWithUsage(userId: string, reference: Date = new
     orderBy: (b, { asc }) => [asc(b.createdAt)],
   });
 
+  // A budget on a parent ("Food & Dining", "Investments") covers its
+  // subcategories too — spending on Groceries counts toward Food & Dining.
+  const childRows = await db
+    .select({ id: categories.id, parentId: categories.parentId })
+    .from(categories)
+    .where(eq(categories.userId, userId));
+  const childrenOf = (id: string) => childRows.filter((c) => c.parentId === id).map((c) => c.id);
+
   const results = await Promise.all(
     rows.map(async (budget) => {
       const { start, end } = periodRange(budget.period, reference);
+      const coveredIds = [budget.categoryId, ...childrenOf(budget.categoryId)];
       const spentRows = await db.query.transactions.findMany({
         where: (t, { eq: eqOp, and: andOp, gte: gteOp, lte: lteOp }) =>
           andOp(
             eqOp(t.userId, userId),
-            eqOp(t.categoryId, budget.categoryId),
+            inArray(t.categoryId, coveredIds),
             eqOp(t.type, "EXPENSE"),
             gteOp(t.transactionDate, start),
             lteOp(t.transactionDate, end),

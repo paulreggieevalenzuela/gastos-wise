@@ -5,8 +5,13 @@ import type { AccountType } from "@/types/api";
  * wallet (credit-card debt counts against it). A single wallet going below
  * zero is normal (money logged in another wallet); only Savings matters.
  */
-export function totalSavings(accounts: { balance: number }[]): number {
-  return accounts.reduce((sum, a) => sum + Math.round(a.balance * 100), 0) / 100;
+export function totalSavings(accounts: { balance: number; includeInSavings?: boolean; isActive?: boolean }[]): number {
+  return savingsWallets(accounts).reduce((sum, a) => sum + Math.round(a.balance * 100), 0) / 100;
+}
+
+/** Wallets that count toward Savings: active, and not switched off ("Include in Savings"). */
+export function savingsWallets<T extends { includeInSavings?: boolean; isActive?: boolean }>(accounts: T[]): T[] {
+  return accounts.filter((a) => a.isActive !== false && a.includeInSavings !== false);
 }
 
 /**

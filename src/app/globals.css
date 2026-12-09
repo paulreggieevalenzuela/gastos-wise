@@ -416,3 +416,19 @@ html[data-amounts="hidden"] .gw-amount {
     transition: none;
   }
 }
+
+/* Custom category colors (src/lib/category-colors.ts): any hex the user
+   picks. Tints are mixed against the theme so icons stay readable in both
+   light mode (darker text on a pale tint) and dark mode (lighter on dark). */
+.gw-cat-bg {
+  background-color: color-mix(in srgb, var(--cat) 16%, rgb(var(--color-surface)));
+}
+html.dark .gw-cat-bg {
+  background-color: color-mix(in srgb, var(--cat) 24%, transparent);
+}
+.gw-cat-text {
+  color: color-mix(in srgb, var(--cat) 72%, rgb(var(--color-ink)));
+}
+.gw-cat-dot {
+  background-color: var(--cat);
+}

@@ -107,6 +107,9 @@ export const accounts = pgTable(
     currency: text("currency").notNull().default("PHP"),
     initialBalance: decimal("initial_balance", { precision: 14, scale: 2 }).notNull().default("0"),
     isActive: boolean("is_active").notNull().default(true),
+    // Counted in Savings (the dashboard total). Off for money that isn't for
+    // spending — an emergency fund, crypto, investments.
+    includeInSavings: boolean("include_in_savings").notNull().default(true),
     sortOrder: integer("sort_order").notNull().default(0),
     createdAt: timestamp("created_at").notNull().defaultNow(),
     updatedAt: timestamp("updated_at").notNull().defaultNow(),

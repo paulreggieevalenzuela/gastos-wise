@@ -31,7 +31,10 @@ export function CategoryBreakdown({ items, currency }: { items: BreakdownItem[];
               const pct = total > 0 ? Math.round((item.total / total) * 100) : 0;
               return (
                 <li key={item.categoryId} className="flex items-center gap-3" style={{ ["--i" as string]: index }}>
-                  <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${colors.bg} ${colors.text}`}>
+                  <span
+                    className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${colors.bg} ${colors.text}`}
+                    style={colors.style}
+                  >
                     <Icon size={18} />
                   </span>
                   <div className="min-w-0 flex-1">
@@ -41,7 +44,10 @@ export function CategoryBreakdown({ items, currency }: { items: BreakdownItem[];
                     </div>
                     <div className="mt-1.5 flex items-center gap-2">
                       <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-surface-raised">
-                        <div className={`lp-grow-x h-full rounded-full ${colors.dot}`} style={{ width: `${Math.max(3, pct)}%` }} />
+                        <div
+                          className={`lp-grow-x h-full rounded-full ${colors.dot}`}
+                          style={{ ...colors.style, width: `${Math.max(3, pct)}%` }}
+                        />
                       </div>
                       <span className="w-8 text-right text-[11px] font-semibold text-ink-faint">{pct}%</span>
                     </div>

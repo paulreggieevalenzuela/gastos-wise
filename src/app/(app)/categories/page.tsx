@@ -92,7 +92,10 @@ function CategoryGroup({
               <div key={parent.id} className="p-4">
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex min-w-0 items-center gap-3">
-                    <div className={`flex h-11 w-11 items-center justify-center rounded-2xl ${colors.bg} ${colors.text}`}>
+                    <div
+                      className={`flex h-11 w-11 items-center justify-center rounded-2xl ${colors.bg} ${colors.text}`}
+                      style={colors.style}
+                    >
                       <Icon size={19} />
                     </div>
                     <span className="break-words font-bold leading-tight text-ink">{parent.name}</span>
@@ -107,7 +110,7 @@ function CategoryGroup({
                       return (
                       <li key={child.id} className="flex items-center justify-between gap-2 text-sm">
                         <span className="flex min-w-0 items-center gap-2 font-semibold text-ink-muted">
-                          <ChildIcon size={15} className={`shrink-0 ${colors.text}`} />
+                          <ChildIcon size={15} className={`shrink-0 ${colors.text}`} style={colors.style} />
                           <span className="break-words leading-tight">{child.name}</span>
                         </span>
                         <RowActions category={child} onEdit={onEdit} onArchive={onArchive} onDelete={onDelete} small />
