@@ -1,6 +1,8 @@
 import { and, eq } from "drizzle-orm";
 import { db } from "@/lib/db/client";
-import { accounts, categories, transactions } from "@/lib/db/schema";
+import { accountValuations, accounts, categories, transactions } from "@/lib/db/schema";
+import { investmentPosition, isTracked } from "@/lib/domain/holdings";
+import { DomainError } from "@/lib/domain/rules";
 import { planBalanceFix, type BalanceFixMethod } from "@/lib/domain/balance-fix";
 import { createTransaction } from "@/lib/services/transactions";
 import { calculateAccountBalance } from "@/lib/domain/balance";
@@ -9,6 +11,8 @@ import type { DomainTransaction } from "@/lib/domain/types";
 import { ConflictError, NotFoundError } from "@/lib/api/handler";
 import type { CreateAccountInput, UpdateAccountInput } from "@/lib/validation/account";
 import { createId } from "@/lib/db/cuid";
+
+const num = (v: string | null) => (v === null ? null : Number(v));
 
 function toDomainTransaction(tx: typeof transactions.$inferSelect): DomainTransaction {
   return {
@@ -33,15 +37,27 @@ export interface AccountWithBalance {
   isActive: boolean;
   includeInSavings: boolean;
   sortOrder: number;
+  originalAmount: number | null;
+  monthlyPayment: number | null;
+  interestRate: number | null;
+  dueDay: number | null;
+  investmentKind: string | null;
+  debtKind: string | null;
+  maturityDate: Date | null;
+  createdAt: Date;
+  contributed: number | null;
+  gain: number | null;
+  lastValuedAt: Date | null;
 }
 
 export async function listAccounts(userId: string, includeInactive = false): Promise<AccountWithBalance[]> {
-  const [accountRows, txRows] = await Promise.all([
+  const [accountRows, txRows, valuationRows] = await Promise.all([
     db.query.accounts.findMany({
       where: (a, { eq: eqOp }) => eqOp(a.userId, userId),
       orderBy: (a, { asc }) => [asc(a.sortOrder), asc(a.createdAt)],
     }),
     db.query.transactions.findMany({ where: (t, { eq: eqOp }) => eqOp(t.userId, userId) }),
+    db.query.accountValuations.findMany({ where: (v, { eq: eqOp }) => eqOp(v.userId, userId) }),
   ]);
 
   const domainTx = txRows.map(toDomainTransaction);
@@ -49,10 +65,23 @@ export async function listAccounts(userId: string, includeInactive = false): Pro
   return accountRows
     .filter((a) => includeInactive || a.isActive)
     .map((a) => {
-      const balanceCents = calculateAccountBalance(
+      let balanceCents = calculateAccountBalance(
         { id: a.id, initialBalanceCents: toCents(a.initialBalance) },
         domainTx,
       );
+      // Investments: balance is the current value (latest "Update value" + money moved since).
+      let position: ReturnType<typeof investmentPosition> | null = null;
+      if (a.type === "INVESTMENT") {
+        position = investmentPosition(
+          a.id,
+          toCents(a.initialBalance),
+          domainTx.filter((t) => t.accountId === a.id || t.transferAccountId === a.id),
+          valuationRows
+            .filter((v) => v.accountId === a.id)
+            .map((v) => ({ valueCents: toCents(v.value), valuedAt: v.valuedAt })),
+        );
+        balanceCents = position.valueCents;
+      }
       return {
         id: a.id,
         name: a.name,
@@ -64,6 +93,17 @@ export async function listAccounts(userId: string, includeInactive = false): Pro
         isActive: a.isActive,
         includeInSavings: a.includeInSavings,
         sortOrder: a.sortOrder,
+        originalAmount: num(a.originalAmount),
+        monthlyPayment: num(a.monthlyPayment),
+        interestRate: num(a.interestRate),
+        dueDay: a.dueDay,
+        investmentKind: a.investmentKind,
+        debtKind: a.debtKind,
+        maturityDate: a.maturityDate,
+        createdAt: a.createdAt,
+        contributed: position ? fromCents(position.contributedCents) : null,
+        gain: position ? fromCents(position.gainCents) : null,
+        lastValuedAt: position?.lastValuedAt ?? null,
       };
     });
 }
@@ -75,7 +115,36 @@ export async function getAccount(userId: string, id: string): Promise<AccountWit
   return account;
 }
 
+const fixed = (n: number | null | undefined) => (n === null || n === undefined ? null : n.toFixed(2));
+
+function detailValues(input: UpdateAccountInput) {
+  return {
+    ...(input.originalAmount !== undefined ? { originalAmount: fixed(input.originalAmount) } : {}),
+    ...(input.monthlyPayment !== undefined ? { monthlyPayment: fixed(input.monthlyPayment) } : {}),
+    ...(input.interestRate !== undefined ? { interestRate: input.interestRate === null ? null : input.interestRate.toFixed(3) } : {}),
+    ...(input.dueDay !== undefined ? { dueDay: input.dueDay } : {}),
+    ...(input.investmentKind !== undefined ? { investmentKind: input.investmentKind } : {}),
+    ...(input.debtKind !== undefined ? { debtKind: input.debtKind } : {}),
+    ...(input.maturityDate !== undefined ? { maturityDate: input.maturityDate } : {}),
+  };
+}
+
+/**
+ * Creates a wallet, debt, investment or "owed to me". Loans, investments
+ * and money owed to you are never counted in Savings. With linkedAccountId,
+ * the starting amount moves through that wallet as a transfer (a loan paid
+ * out into BDO; money invested or lent from GCash) instead of being set.
+ */
 export async function createAccount(userId: string, input: CreateAccountInput) {
+  const tracked = isTracked(input.type);
+  const linked = tracked && input.linkedAccountId && input.initialBalance !== 0 ? input.linkedAccountId : null;
+  if (linked) {
+    const wallet = await db.query.accounts.findFirst({
+      where: (a, { and: andOp, eq: eqOp }) => andOp(eqOp(a.id, linked), eqOp(a.userId, userId)),
+    });
+    if (!wallet) throw new NotFoundError("Wallet not found");
+  }
+
   const [account] = await db
     .insert(accounts)
     .values({
@@ -85,11 +154,40 @@ export async function createAccount(userId: string, input: CreateAccountInput) {
       type: input.type,
       icon: input.icon ?? null,
       currency: input.currency,
-      initialBalance: input.initialBalance.toFixed(2),
-      includeInSavings: input.includeInSavings ?? true,
+      initialBalance: (linked ? 0 : input.initialBalance).toFixed(2),
+      includeInSavings: tracked ? false : (input.includeInSavings ?? true),
+      ...detailValues(input),
     })
     .returning();
+
+  if (linked && account) {
+    const amount = Math.abs(input.initialBalance);
+    // Loan: money flows from the loan into the wallet (the loan goes negative).
+    const fromLoan = input.type === "LOAN";
+    await createTransaction(userId, {
+      type: "TRANSFER",
+      currency: account.currency,
+      accountId: fromLoan ? account.id : linked,
+      transferAccountId: fromLoan ? linked : account.id,
+      amount,
+      transactionDate: new Date(),
+      description: fromLoan ? `Loan received: ${account.name}` : input.type === "RECEIVABLE" ? `Lent to ${account.name}` : `Invested in ${account.name}`,
+      merchant: null,
+      notes: null,
+    });
+  }
   return account;
+}
+
+/** "Update value" for an investment: what it's worth now. Never income or spending. */
+export async function addValuation(userId: string, accountId: string, value: number, valuedAt: Date = new Date()) {
+  const account = await db.query.accounts.findFirst({
+    where: (a, { and: andOp, eq: eqOp }) => andOp(eqOp(a.id, accountId), eqOp(a.userId, userId)),
+  });
+  if (!account) throw new NotFoundError("Investment not found");
+  if (account.type !== "INVESTMENT") throw new DomainError("Only investments have a value to update.");
+  await db.insert(accountValuations).values({ id: createId(), userId, accountId, value: value.toFixed(2), valuedAt });
+  return getAccount(userId, accountId);
 }
 
 export async function updateAccount(userId: string, id: string, input: UpdateAccountInput) {
@@ -107,6 +205,7 @@ export async function updateAccount(userId: string, id: string, input: UpdateAcc
       ...(input.currency !== undefined ? { currency: input.currency } : {}),
       ...(input.initialBalance !== undefined ? { initialBalance: input.initialBalance.toFixed(2) } : {}),
       ...(input.isActive !== undefined ? { isActive: input.isActive } : {}),
+      ...detailValues(input),
       ...(input.includeInSavings !== undefined ? { includeInSavings: input.includeInSavings } : {}),
       ...(input.sortOrder !== undefined ? { sortOrder: input.sortOrder } : {}),
       updatedAt: new Date(),

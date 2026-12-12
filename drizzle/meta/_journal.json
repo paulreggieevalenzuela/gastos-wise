@@ -50,6 +50,20 @@
       "when": 1796300000000,
       "tag": "0006_investments_category",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1797100000000,
+      "tag": "0007_debts_investments",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1797200000000,
+      "tag": "0008_debt_kind",
+      "breakpoints": true
     }
   ]
 }

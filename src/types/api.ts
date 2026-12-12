@@ -2,7 +2,16 @@
 // strings (Drizzle/postgres.js do not coerce numeric to number) and dates
 // come back as ISO strings once they cross a JSON response.
 
-export type AccountType = "CASH" | "BANK" | "EWALLET" | "SAVINGS" | "CREDIT_CARD" | "OTHER";
+export type AccountType =
+  | "CASH"
+  | "BANK"
+  | "EWALLET"
+  | "SAVINGS"
+  | "CREDIT_CARD"
+  | "OTHER"
+  | "LOAN"
+  | "INVESTMENT"
+  | "RECEIVABLE";
 export type CategoryType = "INCOME" | "EXPENSE";
 export type TransactionType = "INCOME" | "EXPENSE" | "TRANSFER";
 export type BudgetPeriod = "MONTHLY" | "WEEKLY" | "YEARLY";
@@ -18,6 +27,18 @@ export interface ApiAccount {
   isActive: boolean;
   includeInSavings: boolean;
   sortOrder: number;
+  originalAmount: number | null;
+  monthlyPayment: number | null;
+  interestRate: number | null;
+  dueDay: number | null;
+  investmentKind: string | null;
+  debtKind: string | null;
+  maturityDate: string | null;
+  createdAt: string;
+  /** Investments only: money put in, and value − put in. */
+  contributed: number | null;
+  gain: number | null;
+  lastValuedAt: string | null;
 }
 
 export interface ApiCategory {

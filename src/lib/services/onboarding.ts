@@ -154,6 +154,8 @@ export async function resetUserData(userId: string): Promise<StarterDataResult> 
     await tx.delete(schema.transactions).where(eq(schema.transactions.userId, userId));
     await tx.delete(schema.recurringTransactions).where(eq(schema.recurringTransactions.userId, userId));
     await tx.delete(schema.budgets).where(eq(schema.budgets.userId, userId));
+    await tx.delete(schema.accountValuations).where(eq(schema.accountValuations.userId, userId));
+    await tx.delete(schema.netWorthSnapshots).where(eq(schema.netWorthSnapshots.userId, userId));
     await tx.delete(schema.accounts).where(eq(schema.accounts.userId, userId));
     await tx.delete(schema.categories).where(eq(schema.categories.userId, userId));
     await tx.update(schema.users).set({ starterDataAppliedAt: null, updatedAt: new Date() }).where(eq(schema.users.id, userId));

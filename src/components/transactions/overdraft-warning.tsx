@@ -11,11 +11,15 @@ export function projectSavings(
   type: "INCOME" | "EXPENSE" | "TRANSFER",
   amount: number | null,
   accountId?: string | null,
+  transferAccountId?: string | null,
 ): number | null {
   if (!accounts || accounts.length === 0) return null;
   const from = accounts.find((a) => a.id === accountId);
   if (from && from.includeInSavings === false) return null;
-  const after = savingsAfter(totalSavings(accounts), { type, amount });
+  // A transfer only lowers Savings when it leaves it (into a debt, investment, pautang…).
+  const to = accounts.find((a) => a.id === transferAccountId);
+  const leavesSavings = type === "TRANSFER" && to !== undefined && to.includeInSavings === false;
+  const after = savingsAfter(totalSavings(accounts), { type: leavesSavings ? "EXPENSE" : type, amount });
   return after !== null && after < 0 ? after : null;
 }
 

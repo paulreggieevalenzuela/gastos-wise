@@ -1,7 +1,7 @@
 import { alias } from "drizzle-orm/pg-core";
 import { asc, desc, eq } from "drizzle-orm";
 import { db } from "@/lib/db/client";
-import { accounts, budgets, categories, recurringTransactions, transactions, users } from "@/lib/db/schema";
+import { accountValuations, accounts, budgets, categories, netWorthSnapshots, recurringTransactions, transactions, users } from "@/lib/db/schema";
 import { NotFoundError } from "@/lib/api/handler";
 import { toCsv } from "@/lib/csv";
 
@@ -51,12 +51,14 @@ export async function exportTransactionsCsv(userId: string): Promise<string> {
 /** A complete, machine-readable copy of the account — the "take everything with you" file. */
 export async function exportBackup(userId: string) {
   const user = await getUser(userId);
-  const [accountRows, categoryRows, transactionRows, budgetRows, recurringRows] = await Promise.all([
+  const [accountRows, categoryRows, transactionRows, budgetRows, recurringRows, valuationRows, snapshotRows] = await Promise.all([
     db.select().from(accounts).where(eq(accounts.userId, userId)).orderBy(asc(accounts.sortOrder), asc(accounts.createdAt)),
     db.select().from(categories).where(eq(categories.userId, userId)).orderBy(asc(categories.sortOrder)),
     db.select().from(transactions).where(eq(transactions.userId, userId)).orderBy(asc(transactions.transactionDate)),
     db.select().from(budgets).where(eq(budgets.userId, userId)),
     db.select().from(recurringTransactions).where(eq(recurringTransactions.userId, userId)),
+    db.select().from(accountValuations).where(eq(accountValuations.userId, userId)),
+    db.select().from(netWorthSnapshots).where(eq(netWorthSnapshots.userId, userId)),
   ]);
   const strip = <T extends { userId: string }>(rows: T[]) => rows.map(({ userId: _omit, ...rest }) => rest);
 
@@ -81,5 +83,7 @@ export async function exportBackup(userId: string) {
     transactions: strip(transactionRows),
     budgets: strip(budgetRows),
     recurringTransactions: strip(recurringRows),
+    investmentValues: strip(valuationRows),
+    netWorthHistory: strip(snapshotRows),
   };
 }

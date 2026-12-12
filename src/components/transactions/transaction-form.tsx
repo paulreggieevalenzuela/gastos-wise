@@ -9,6 +9,7 @@ import { Input, Label, Textarea, FieldError } from "@/components/ui/input";
 import { InstitutionIcon } from "@/components/accounts/institution-icon";
 import { OverdraftWarning, projectSavings } from "@/components/transactions/overdraft-warning";
 import { defaultWalletId, rememberWallet } from "@/lib/last-wallet";
+import { isWallet } from "@/lib/domain/holdings";
 import { getCategoryColorClasses } from "@/lib/category-colors";
 import { getCategoryIcon } from "@/lib/icons";
 import { cn } from "@/lib/utils";
@@ -95,6 +96,9 @@ export function TransactionForm({
 }) {
   const isEdit = Boolean(transaction);
   const { data: accounts } = useAccounts();
+  // Income and expenses use spendable wallets; transfers can also reach debts,
+  // investments and people who owe you.
+  const walletAccounts = useMemo(() => (accounts ?? []).filter((a) => isWallet(a.type)), [accounts]);
   const { data: categories } = useCategories();
   const createMutation = useCreateTransaction();
   const updateMutation = useUpdateTransaction();
@@ -121,11 +125,11 @@ export function TransactionForm({
 
   // New expenses only: an edit's old amount is already in Savings.
   const selectedAccount = accounts?.find((a) => a.id === accountId);
-  const overdraftAfter = isEdit ? null : projectSavings(accounts, type, Number(amount) || null, accountId);
+  const overdraftAfter = isEdit ? null : projectSavings(accounts, type, Number(amount) || null, accountId, type === "TRANSFER" ? transferAccountId : null);
 
   useEffect(() => {
-    if (!accountId && accounts?.[0]) setAccountId(defaultWalletId(accounts) ?? accounts[0].id);
-  }, [accounts, accountId]);
+    if (!accountId && walletAccounts[0]) setAccountId(defaultWalletId(walletAccounts) ?? walletAccounts[0].id);
+  }, [walletAccounts, accountId]);
 
   const relevantCategories = useMemo(
     () => (categories ?? []).filter((c) => c.type === type),
@@ -234,8 +238,8 @@ export function TransactionForm({
       </div>
 
       <AccountPicker
-        accounts={accounts ?? []}
-        label={type === "TRANSFER" ? "From wallet" : "Wallet"}
+        accounts={type === "TRANSFER" ? (accounts ?? []) : walletAccounts}
+        label={type === "TRANSFER" ? "From" : "Wallet"}
         value={accountId}
         onChange={setAccountId}
       />
@@ -243,7 +247,7 @@ export function TransactionForm({
       {type === "TRANSFER" ? (
         <AccountPicker
           accounts={accounts ?? []}
-          label="To wallet"
+          label="To"
           value={transferAccountId}
           onChange={setTransferAccountId}
           exclude={accountId}

@@ -1,4 +1,5 @@
 import {
+  FileText,
   Baby,
   Banknote,
   Beer,
@@ -179,4 +180,7 @@ export const ACCOUNT_TYPE_ICONS: Record<AccountType, LucideIcon> = {
   SAVINGS: PiggyBank,
   CREDIT_CARD: CreditCard,
   OTHER: Wallet,
+  LOAN: FileText,
+  INVESTMENT: TrendingUp,
+  RECEIVABLE: HandCoins,
 };

@@ -21,7 +21,13 @@ export interface QuickAddAccount {
   id: string;
   name: string;
   icon?: string | null;
+  /** LOAN / INVESTMENT / RECEIVABLE / CREDIT_CARD turn a phrase into a transfer. */
+  type?: string;
 }
+
+const PAY_WORDS = /\b(?:bayad|binayad|nagbayad|pay|paid|payment|hulog|hinulugan)\b/;
+const PAID_BACK_WORDS = /\b(?:paid|bayad|nagbayad|binayaran|returned|ibinalik|sinauli|bumalik|received|natanggap|got)\b/;
+const WITHDRAW_WORDS = /\b(?:withdraw|withdrew|cash ?out|sold|sell|binenta|kinuha)\b/;
 
 export interface QuickAddCategory {
   id: string;
@@ -156,6 +162,10 @@ function findAccounts(text: string, accounts: QuickAddAccount[]): AccountHit[] {
   const hits: AccountHit[] = [];
   for (const account of accounts) {
     const phrases = new Set<string>([account.name.toLowerCase()]);
+    // Investments are often called by one word of their name ("okx" for "Crypto OKX").
+    if (account.type === "INVESTMENT") {
+      for (const w of account.name.toLowerCase().split(/[^a-z0-9]+/)) if (w.length >= 3) phrases.add(w);
+    }
     const key = account.icon ?? undefined;
     if (key) {
       phrases.add(key);
@@ -303,8 +313,38 @@ export function parseQuickAdd(
   );
   const merchant = merchantWords.length ? titleCase(merchantWords.join(" ")) : null;
 
-  const accountId = accountHits[0]?.id ?? options.defaultAccountId ?? null;
-  const transferAccountId = type === "TRANSFER" ? accountHits[1]?.id ?? null : null;
+  let accountId = accountHits[0]?.id ?? options.defaultAccountId ?? null;
+  let transferAccountId = type === "TRANSFER" ? accountHits[1]?.id ?? null : null;
+
+  // Debts, investments and money owed to you: paying, investing, lending and
+  // being paid back are transfers — never income or spending.
+  const typeOf = (id: string) => accounts.find((a) => a.id === id)?.type ?? "";
+  const tracked = accountHits.find((h) => ["LOAN", "INVESTMENT", "RECEIVABLE"].includes(typeOf(h.id)))
+    ?? (PAY_WORDS.test(text) ? accountHits.find((h) => typeOf(h.id) === "CREDIT_CARD") : undefined);
+  if (tracked && type !== "TRANSFER") {
+    const wallet =
+      accountHits.find((h) => h.id !== tracked.id && !["LOAN", "INVESTMENT", "RECEIVABLE"].includes(typeOf(h.id)))?.id ??
+      (options.defaultAccountId !== tracked.id ? options.defaultAccountId : null) ??
+      null;
+    const kind = typeOf(tracked.id);
+    const outOfTracked =
+      (kind === "RECEIVABLE" && PAID_BACK_WORDS.test(text)) || (kind === "INVESTMENT" && WITHDRAW_WORDS.test(text));
+    accountId = outOfTracked ? tracked.id : wallet;
+    transferAccountId = outOfTracked ? wallet : tracked.id;
+    const complete = amount !== null && accountId !== null && transferAccountId !== null;
+    return {
+      type: "TRANSFER",
+      amount,
+      accountId,
+      transferAccountId,
+      categoryId: null,
+      merchant: null,
+      remarks,
+      categoryIsFallback: false,
+      daysAgo,
+      complete,
+    };
+  }
   // A forced Expense/Income switch on a "transfer" phrase still uses the first wallet only.
 
   const complete =

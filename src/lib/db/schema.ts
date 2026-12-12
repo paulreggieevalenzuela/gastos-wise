@@ -6,6 +6,7 @@ import {
   integer,
   pgEnum,
   pgTable,
+  primaryKey,
   text,
   timestamp,
 } from "drizzle-orm/pg-core";
@@ -28,6 +29,10 @@ export const accountTypeEnum = pgEnum("account_type", [
   "SAVINGS",
   "CREDIT_CARD",
   "OTHER",
+  // Not spendable wallets — tracked for Debts, Investments and Net worth.
+  "LOAN",
+  "INVESTMENT",
+  "RECEIVABLE",
 ]);
 
 export const transactionTypeEnum = pgEnum("transaction_type", ["INCOME", "EXPENSE", "TRANSFER"]);
@@ -110,6 +115,18 @@ export const accounts = pgTable(
     // Counted in Savings (the dashboard total). Off for money that isn't for
     // spending — an emergency fund, crypto, investments.
     includeInSavings: boolean("include_in_savings").notNull().default(true),
+    // Debts (LOAN, CREDIT_CARD): the amount borrowed, the usual monthly
+    // payment, the yearly interest rate (%), and the day of the month it's due.
+    originalAmount: decimal("original_amount", { precision: 14, scale: 2 }),
+    monthlyPayment: decimal("monthly_payment", { precision: 14, scale: 2 }),
+    interestRate: decimal("interest_rate", { precision: 6, scale: 3 }),
+    dueDay: integer("due_day"),
+    // Investments: what kind (STOCKS, CRYPTO, MP2, FUND, TIME_DEPOSIT, OTHER)
+    // and, for MP2 / time deposits, when it matures (interestRate = its rate).
+    investmentKind: text("investment_kind"),
+    maturityDate: timestamp("maturity_date"),
+    /** LOAN only: BANK, GOVERNMENT, PAWN, INSTALLMENT, LENDING_APP, PERSONAL, OTHER. */
+    debtKind: text("debt_kind"),
     sortOrder: integer("sort_order").notNull().default(0),
     createdAt: timestamp("created_at").notNull().defaultNow(),
     updatedAt: timestamp("updated_at").notNull().defaultNow(),
@@ -221,6 +238,48 @@ export const recurringTransactions = pgTable(
   },
   (table) => ({
     userIdx: index("recurring_transactions_user_id_idx").on(table.userId),
+  }),
+);
+
+/**
+ * What an investment was worth on a day ("Update value"). The current value
+ * is the latest valuation plus money moved in/out since — so a value change
+ * never counts as income or spending.
+ */
+export const accountValuations = pgTable(
+  "account_valuations",
+  {
+    id: text("id").primaryKey().$defaultFn(createId),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    accountId: text("account_id")
+      .notNull()
+      .references(() => accounts.id, { onDelete: "cascade" }),
+    value: decimal("value", { precision: 14, scale: 2 }).notNull(),
+    valuedAt: timestamp("valued_at").notNull().defaultNow(),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (table) => ({
+    accountIdx: index("account_valuations_account_idx").on(table.accountId, table.valuedAt),
+  }),
+);
+
+/** Net worth at the end of each month (kept current during the month), for the history chart. */
+export const netWorthSnapshots = pgTable(
+  "net_worth_snapshots",
+  {
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    month: text("month").notNull(), // "2026-12"
+    assets: decimal("assets", { precision: 14, scale: 2 }).notNull(),
+    liabilities: decimal("liabilities", { precision: 14, scale: 2 }).notNull(),
+    netWorth: decimal("net_worth", { precision: 14, scale: 2 }).notNull(),
+    updatedAt: timestamp("updated_at").notNull().defaultNow(),
+  },
+  (table) => ({
+    pk: primaryKey({ columns: [table.userId, table.month] }),
   }),
 );
 

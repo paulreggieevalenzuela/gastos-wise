@@ -21,6 +21,7 @@ import { useCreateTransaction } from "@/hooks/use-transactions";
 import { InstitutionIcon } from "@/components/accounts/institution-icon";
 import { OverdraftWarning, projectSavings } from "@/components/transactions/overdraft-warning";
 import { defaultWalletId, rememberWallet } from "@/lib/last-wallet";
+import { isWallet } from "@/lib/domain/holdings";
 import { Button } from "@/components/ui/button";
 import { getCategoryColorClasses } from "@/lib/category-colors";
 import { getCategoryIcon } from "@/lib/icons";
@@ -94,7 +95,7 @@ export function QuickAdd({
   const draft = useMemo(
     () =>
       parseQuickAdd(text, accounts ?? [], categories ?? [], {
-        defaultAccountId: defaultWalletId(accounts),
+        defaultAccountId: defaultWalletId(accounts?.filter((a) => isWallet(a.type))),
         forceType: typeChoice === "auto" ? null : typeChoice,
       }),
     [text, accounts, categories, typeChoice],
@@ -115,7 +116,7 @@ export function QuickAdd({
   const catColors = getCategoryColorClasses(category?.color);
   const hasInput = text.trim().length > 0;
   const noWallets = accounts !== undefined && accounts.length === 0;
-  const overdraftAfter = draft.complete ? projectSavings(accounts, draft.type, draft.amount, draft.accountId) : null;
+  const overdraftAfter = draft.complete ? projectSavings(accounts, draft.type, draft.amount, draft.accountId, draft.transferAccountId) : null;
   const missing: string[] = [];
   if (draft.amount === null) missing.push("an amount (like \u201c250\u201d)");
   if (!draft.accountId) missing.push("a wallet");

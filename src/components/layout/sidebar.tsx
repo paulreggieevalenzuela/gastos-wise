@@ -4,6 +4,8 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   ArrowLeftRight,
+  CreditCard,
+  TrendingUp,
   Landmark,
   LayoutGrid,
   PiggyBank,
@@ -19,6 +21,8 @@ const NAV_ITEMS = [
   { href: "/dashboard", label: "Home", icon: LayoutGrid },
   { href: "/transactions", label: "Transactions", icon: ArrowLeftRight },
   { href: "/accounts", label: "Wallets", icon: Landmark },
+  { href: "/debts", label: "Debts", icon: CreditCard },
+  { href: "/investments", label: "Investments", icon: TrendingUp },
   { href: "/budgets", label: "Budgets", icon: PiggyBank },
   { href: "/categories", label: "Categories", icon: Tags },
   { href: "/settings", label: "Settings", icon: Settings },
@@ -26,6 +30,12 @@ const NAV_ITEMS = [
 
 function isActive(pathname: string, href: string) {
   return pathname === href || pathname.startsWith(`${href}/`);
+}
+
+/** On phones, Debts and Investments sit under the Wallets tab. */
+function isActiveMobile(pathname: string, href: string) {
+  if (href === "/accounts" && (isActive(pathname, "/debts") || isActive(pathname, "/investments"))) return true;
+  return isActive(pathname, href);
 }
 
 export function Sidebar() {
@@ -91,7 +101,7 @@ export function MobileNav() {
   const openAddTransaction = useAddTransaction();
 
   const renderItem = (item: (typeof MOBILE_LEFT)[number] | (typeof MOBILE_RIGHT)[number]) => {
-    const active = isActive(pathname, item.href);
+    const active = isActiveMobile(pathname, item.href);
     const Icon = item.icon;
     return (
       <Link

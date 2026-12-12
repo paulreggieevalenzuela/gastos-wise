@@ -11,6 +11,29 @@ export class NotFoundError extends Error {
   }
 }
 
+/**
+ * Postgres errors that mean the database is behind the code: a column,
+ * table or enum value the app expects hasn't been added yet (a migration
+ * wasn't run on this database).
+ */
+const SCHEMA_ERROR_CODES = new Set(["42703", "42P01", "42704"]);
+function isSchemaMismatch(err: unknown): boolean {
+  const e = (err as { code?: string; message?: string; cause?: unknown }) ?? {};
+  const code = e.code ?? (e.cause as { code?: string } | undefined)?.code;
+  const message = String(e.message ?? (e.cause as { message?: string } | undefined)?.message ?? "");
+  if (code && SCHEMA_ERROR_CODES.has(code)) return true;
+  // invalid_text_representation on an enum = a new enum value is missing
+  return code === "22P02" && /invalid input value for enum/i.test(message);
+}
+
+/** The first validation message, so forms can show something specific. */
+function firstIssue(err: ZodError): string {
+  const issue = err.issues[0];
+  if (!issue) return "Invalid request";
+  const field = issue.path.join(".");
+  return field ? `${field}: ${issue.message}` : issue.message;
+}
+
 export class ConflictError extends Error {
   constructor(message: string) {
     super(message);
@@ -36,7 +59,7 @@ export function withErrorHandling<Args extends unknown[]>(
       }
       if (err instanceof ZodError) {
         return NextResponse.json(
-          { error: "Invalid request", issues: err.flatten() },
+          { error: firstIssue(err), issues: err.flatten() },
           { status: 400 },
         );
       }
@@ -60,6 +83,13 @@ export function withErrorHandling<Args extends unknown[]>(
         return NextResponse.json({ error: err.message }, { status: 409 });
       }
       console.error(err);
+      if (isSchemaMismatch(err)) {
+        const hint =
+          process.env.NODE_ENV === "production"
+            ? "The app's database needs an update. Please try again later."
+            : "Database is missing the latest migration — run the newest file in drizzle/ on the database in DATABASE_URL.";
+        return NextResponse.json({ error: hint, code: "schema_outdated" }, { status: 503 });
+      }
       return NextResponse.json({ error: "Something went wrong" }, { status: 500 });
     }
   };

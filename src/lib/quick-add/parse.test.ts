@@ -192,4 +192,32 @@ describe("parseQuickAdd", () => {
       expect(q(text)).toMatchObject({ type: "EXPENSE", categoryId, complete: true });
     });
   });
+
+  describe("debts, investments and pautang are transfers", () => {
+    const acc: QuickAddAccount[] = [
+      ...accounts,
+      { id: "loan", name: "BPI loan", type: "LOAN" },
+      { id: "okx", name: "Crypto OKX", type: "INVESTMENT" },
+      { id: "mark", name: "Mark", type: "RECEIVABLE" },
+      { id: "card", name: "BDO Gold", type: "CREDIT_CARD" },
+    ];
+    const q = (text: string) => parseQuickAdd(text, acc, categories, { defaultAccountId: "cash" });
+
+    it("paying a loan from a wallet", () => {
+      expect(q("bayad bpi loan 4500 gcash")).toMatchObject({ type: "TRANSFER", accountId: "gcash", transferAccountId: "loan", amount: 4500, complete: true });
+    });
+    it("investing, by one word of the holding's name", () => {
+      expect(q("okx 5k bdo")).toMatchObject({ type: "TRANSFER", accountId: "bdo", transferAccountId: "okx", amount: 5000 });
+    });
+    it("withdrawing from an investment", () => {
+      expect(q("withdraw 2000 okx to gcash")).toMatchObject({ type: "TRANSFER", accountId: "okx", transferAccountId: "gcash" });
+    });
+    it("lending and being paid back", () => {
+      expect(q("utang mark 2000")).toMatchObject({ type: "TRANSFER", accountId: "cash", transferAccountId: "mark" });
+      expect(q("mark paid 2000 gcash")).toMatchObject({ type: "TRANSFER", accountId: "mark", transferAccountId: "gcash" });
+    });
+    it("paying a credit card only with a pay word", () => {
+      expect(q("pay bdo gold 6250 gcash")).toMatchObject({ type: "TRANSFER", accountId: "gcash", transferAccountId: "card" });
+    });
+  });
 });

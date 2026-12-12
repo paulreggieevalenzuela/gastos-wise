@@ -63,6 +63,7 @@ export async function getDashboardSummary(userId: string, reference: Date = new 
   const recentTransactions = allTransactions.slice(0, 8).map((t) => ({
     ...t,
     account: accounts.find((a) => a.id === t.accountId) ?? null,
+    transferAccount: t.transferAccountId ? accounts.find((a) => a.id === t.transferAccountId) ?? null : null,
     category: t.categoryId ? categoryById.get(t.categoryId) ?? null : null,
   }));
 

@@ -14,6 +14,10 @@ import { WalletMiniCard } from "@/components/accounts/wallet-mini-card";
 import { SavingsAlert } from "@/components/dashboard/savings-alert";
 import { GettingStarted } from "@/components/dashboard/getting-started";
 import { getGettingStartedStatus } from "@/lib/services/getting-started";
+import { getHoldingsSummary, recordNetWorthSnapshot } from "@/lib/services/holdings";
+import { MonthTiles } from "@/components/dashboard/month-tiles";
+import { ComingUp } from "@/components/dashboard/coming-up";
+import { isWallet } from "@/lib/domain/holdings";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Button } from "@/components/ui/button";
@@ -34,10 +38,18 @@ export default async function DashboardPage() {
   // dashboard render already includes the starter wallet and categories.
   if (user && !user.starterDataAppliedAt) await applyStarterDataSafely(user.id);
   const currency = user?.currency ?? "PHP";
-  const [summary, gettingStarted] = await Promise.all([
+  const [summary, gettingStarted, holdings] = await Promise.all([
     getDashboardSummary(session!.userId),
     getGettingStartedStatus(session!.userId),
+    getHoldingsSummary(session!.userId),
   ]);
+  // Keep this month's net-worth snapshot current for the history chart.
+  try {
+    await recordNetWorthSnapshot(session!.userId, summary.accounts);
+  } catch (err) {
+    console.error("[dashboard] net worth snapshot failed", err);
+  }
+  const wallets = summary.accounts.filter((a) => isWallet(a.type));
 
   const monthLabel = new Intl.DateTimeFormat("en-PH", { month: "long", year: "numeric" }).format(new Date());
 
@@ -63,8 +75,7 @@ export default async function DashboardPage() {
         <div className="lg:col-span-2">
           <WalletCard
             total={summary.totalBalance}
-            income={summary.income}
-            expense={summary.expense}
+            netWorth={holdings.netWorth}
             currency={currency}
             accountCount={summary.savingsAccountCount}
           />
@@ -80,6 +91,15 @@ export default async function DashboardPage() {
         </div>
       </div>
 
+      <MonthTiles
+        income={summary.income}
+        spent={summary.expense}
+        invested={holdings.investments.investedThisMonth}
+        currency={currency}
+      />
+
+      <ComingUp items={holdings.debts.dueSoon} currency={currency} />
+
       <InsightTiles
         weekly={summary.weekly}
         lastPurchase={summary.lastPurchase}
@@ -89,14 +109,14 @@ export default async function DashboardPage() {
         currency={currency}
       />
 
-      {summary.accounts.length > 0 && (
+      {wallets.length > 0 && (
         <section>
           <div className="mb-3 flex items-center justify-between">
             <h2 className="text-[15px] font-bold text-ink">Wallets</h2>
             <SectionLink href="/accounts">Manage</SectionLink>
           </div>
           <div className="no-scrollbar -mx-4 flex snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto px-4 pb-2 md:mx-0 md:scroll-px-0 md:grid md:grid-cols-3 md:overflow-visible md:px-0 lg:grid-cols-4">
-            {summary.accounts.map((account) => (
+            {wallets.map((account) => (
               <WalletMiniCard
                 key={account.id}
                 name={account.name}

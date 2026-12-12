@@ -9,6 +9,9 @@ import {
 import { NotFoundError } from "@/lib/api/handler";
 import type { CreateTransactionInput, TransactionFilters, UpdateTransactionInput } from "@/lib/validation/transaction";
 import { createId } from "@/lib/db/cuid";
+import { alias } from "drizzle-orm/pg-core";
+
+const toAccount = alias(accounts, "to_account");
 
 async function assertOwnsAccount(userId: string, accountId: string) {
   const account = await db.query.accounts.findFirst({
@@ -75,10 +78,12 @@ export async function listTransactions(userId: string, filters: TransactionFilte
         transaction: transactions,
         account: accounts,
         category: categories,
+        transferAccount: { id: toAccount.id, name: toAccount.name, type: toAccount.type, icon: toAccount.icon },
       })
       .from(transactions)
       .leftJoin(accounts, eq(transactions.accountId, accounts.id))
       .leftJoin(categories, eq(transactions.categoryId, categories.id))
+      .leftJoin(toAccount, eq(transactions.transferAccountId, toAccount.id))
       .where(where)
       .orderBy(desc(transactions.transactionDate), desc(transactions.createdAt))
       .limit(filters.pageSize)
@@ -97,6 +102,7 @@ export async function listTransactions(userId: string, filters: TransactionFilte
       ...r.transaction,
       account: r.account,
       category: r.category,
+      transferAccount: r.transferAccount?.id ? r.transferAccount : null,
     })),
     total: allMatching.length,
     page: filters.page,

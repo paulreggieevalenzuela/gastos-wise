@@ -10,13 +10,19 @@ import { Modal } from "@/components/ui/modal";
 import { EmptyState } from "@/components/ui/empty-state";
 import { WalletStack } from "@/components/accounts/wallet-stack";
 import { ConfirmDialog, type ConfirmRequest } from "@/components/ui/confirm-dialog";
-import { Landmark, Plus } from "lucide-react";
+import Link from "next/link";
+import { ChevronRight, CreditCard, Landmark, Plus, TrendingUp } from "lucide-react";
+import { useHoldings } from "@/hooks/use-holdings";
+import { isWallet } from "@/lib/domain/holdings";
 import { cn, formatMoney } from "@/lib/utils";
 import { savingsWallets, totalSavings } from "@/lib/balance";
 import type { ApiAccount } from "@/types/api";
 
 export default function AccountsPage() {
-  const { data: accounts, isLoading } = useAccounts(true);
+  const { data: allAccounts, isLoading } = useAccounts(true);
+  // Loans, investments and money owed to you live on their own pages.
+  const accounts = allAccounts?.filter((a) => isWallet(a.type));
+  const { data: holdings } = useHoldings();
   const updateMutation = useUpdateAccount();
   const deleteMutation = useDeleteAccount();
   const [modalOpen, setModalOpen] = useState(false);
@@ -54,6 +60,7 @@ export default function AccountsPage() {
   const counted = savingsWallets(active);
   const total = totalSavings(counted);
   const notCounted = active.length - counted.length;
+  const nextDue = holdings?.debts.dueSoon[0];
   const currency = active[0]?.currency ?? "PHP";
 
   return (
@@ -72,6 +79,59 @@ export default function AccountsPage() {
         <Button onClick={() => setModalOpen(true)}>
           <Plus size={18} /> Add wallet
         </Button>
+      </div>
+
+      <div className="grid gap-2 sm:grid-cols-2">
+        <Link
+          href="/debts"
+          className="gw-press flex items-center gap-3 rounded-2xl border border-border bg-surface p-3.5 shadow-card transition-colors hover:border-border-strong"
+        >
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-negative-soft text-negative">
+            <CreditCard size={19} />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-sm font-extrabold text-ink">Debts</span>
+            <span className="block truncate text-xs font-medium text-ink-muted">
+              {holdings && holdings.debts.totalOwed > 0 ? (
+                <>
+                  You owe <span className="gw-amount font-bold text-ink">{formatMoney(holdings.debts.totalOwed)}</span>
+                  {nextDue ? ` · next due ${new Intl.DateTimeFormat("en-PH", { month: "short", day: "numeric" }).format(new Date(nextDue.nextDue))}` : ""}
+                </>
+              ) : holdings && holdings.receivables.total > 0 ? (
+                <>
+                  Owed to you <span className="gw-amount font-bold text-ink">{formatMoney(holdings.receivables.total)}</span>
+                </>
+              ) : (
+                "Loans, cards and pautang"
+              )}
+            </span>
+          </span>
+          <ChevronRight size={17} className="shrink-0 text-ink-faint" aria-hidden />
+        </Link>
+        <Link
+          href="/investments"
+          className="gw-press flex items-center gap-3 rounded-2xl border border-border bg-surface p-3.5 shadow-card transition-colors hover:border-border-strong"
+        >
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-accent-soft text-accent">
+            <TrendingUp size={19} />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-sm font-extrabold text-ink">Investments</span>
+            <span className="block truncate text-xs font-medium text-ink-muted">
+              {holdings && holdings.investments.items.length > 0 ? (
+                <>
+                  <span className="gw-amount font-bold text-ink">{formatMoney(holdings.investments.value)}</span>
+                  {holdings.investments.gainPercent !== null && holdings.investments.gainPercent !== 0
+                    ? ` · ${holdings.investments.gainPercent > 0 ? "+" : "−"}${Math.abs(holdings.investments.gainPercent)}%`
+                    : ""}
+                </>
+              ) : (
+                "Stocks, crypto, MP2, UITF, time deposits"
+              )}
+            </span>
+          </span>
+          <ChevronRight size={17} className="shrink-0 text-ink-faint" aria-hidden />
+        </Link>
       </div>
 
       {actionError && (
