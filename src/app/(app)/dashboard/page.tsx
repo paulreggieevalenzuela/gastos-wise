@@ -17,7 +17,9 @@ import { getGettingStartedStatus } from "@/lib/services/getting-started";
 import { getHoldingsSummary, recordNetWorthSnapshot } from "@/lib/services/holdings";
 import { MonthTiles } from "@/components/dashboard/month-tiles";
 import { ComingUp } from "@/components/dashboard/coming-up";
-import { isWallet } from "@/lib/domain/holdings";
+import { DueAlert } from "@/components/dashboard/due-alert";
+import { isWallet, netWorth } from "@/lib/domain/holdings";
+import { loadLedger } from "@/lib/services/accounts";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Button } from "@/components/ui/button";
@@ -31,6 +33,16 @@ function SectionLink({ href, children }: { href: string; children: React.ReactNo
   );
 }
 
+/** Resolves to null (and logs) instead of failing the whole page. */
+async function optional<T>(label: string, work: Promise<T>): Promise<T | null> {
+  try {
+    return await work;
+  } catch (err) {
+    console.error(`[dashboard] ${label} failed`, err);
+    return null;
+  }
+}
+
 export default async function DashboardPage() {
   const session = await getSession();
   const user = await getUserById(session!.userId);
@@ -38,17 +50,19 @@ export default async function DashboardPage() {
   // dashboard render already includes the starter wallet and categories.
   if (user && !user.starterDataAppliedAt) await applyStarterDataSafely(user.id);
   const currency = user?.currency ?? "PHP";
+  const userId = session!.userId;
+  // Read accounts + transactions once; both summaries work from the same copy.
+  const ledger = await loadLedger(userId);
+  // Only the main summary is required. Debts/investments, the checklist and
+  // the snapshot are extras: if one fails, Home still loads without it.
   const [summary, gettingStarted, holdings] = await Promise.all([
-    getDashboardSummary(session!.userId),
-    getGettingStartedStatus(session!.userId),
-    getHoldingsSummary(session!.userId),
+    getDashboardSummary(userId, new Date(), ledger),
+    optional("getting started", getGettingStartedStatus(userId)),
+    optional("holdings", getHoldingsSummary(userId, new Date(), ledger)),
   ]);
+  const nw = netWorth(summary.accounts);
   // Keep this month's net-worth snapshot current for the history chart.
-  try {
-    await recordNetWorthSnapshot(session!.userId, summary.accounts);
-  } catch (err) {
-    console.error("[dashboard] net worth snapshot failed", err);
-  }
+  await optional("net worth snapshot", recordNetWorthSnapshot(userId, summary.accounts));
   const wallets = summary.accounts.filter((a) => isWallet(a.type));
 
   const monthLabel = new Intl.DateTimeFormat("en-PH", { month: "long", year: "numeric" }).format(new Date());
@@ -62,7 +76,9 @@ export default async function DashboardPage() {
         </div>
       </div>
 
-      <GettingStarted status={gettingStarted} />
+      {holdings && <DueAlert items={holdings.debts.dueSoon} withinDays={user?.reminderDays ?? 3} currency={currency} />}
+
+      {gettingStarted && <GettingStarted status={gettingStarted} />}
 
       <SavingsAlert
         total={summary.totalBalance}
@@ -75,7 +91,7 @@ export default async function DashboardPage() {
         <div className="lg:col-span-2">
           <WalletCard
             total={summary.totalBalance}
-            netWorth={holdings.netWorth}
+            netWorth={{ own: nw.own, owe: nw.owe, net: nw.net }}
             currency={currency}
             accountCount={summary.savingsAccountCount}
           />
@@ -94,11 +110,17 @@ export default async function DashboardPage() {
       <MonthTiles
         income={summary.income}
         spent={summary.expense}
-        invested={holdings.investments.investedThisMonth}
+        invested={holdings?.investments.investedThisMonth ?? null}
         currency={currency}
       />
 
-      <ComingUp items={holdings.debts.dueSoon} currency={currency} />
+      {holdings ? (
+        <ComingUp items={holdings.debts.dueSoon} currency={currency} />
+      ) : (
+        <p className="rounded-2xl border border-dashed border-border-strong/70 px-4 py-3 text-xs font-medium text-ink-muted">
+          Debts and investments couldn&rsquo;t load right now. Everything else is up to date.
+        </p>
+      )}
 
       <InsightTiles
         weekly={summary.weekly}

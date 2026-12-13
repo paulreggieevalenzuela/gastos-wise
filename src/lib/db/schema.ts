@@ -56,6 +56,9 @@ export const users = pgTable("users", {
   // account (src/lib/services/onboarding.ts). Set once, so anything the
   // person later deletes stays deleted.
   starterDataAppliedAt: timestamp("starter_data_applied_at"),
+  // Email before a debt is due (sangla, loans, cards): on/off and how many days ahead.
+  reminderEmails: boolean("reminder_emails").notNull().default(true),
+  reminderDays: integer("reminder_days").notNull().default(3),
   createdAt: timestamp("created_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 });
@@ -301,6 +304,28 @@ export const rateLimits = pgTable(
 );
 
 // -- Relations (used by db.query.* for convenient nested reads) --------
+
+/** One row per reminder email already sent, so the daily job never repeats one. */
+export const debtReminders = pgTable(
+  "debt_reminders",
+  {
+    accountId: text("account_id")
+      .notNull()
+      .references(() => accounts.id, { onDelete: "cascade" }),
+    /** The due date the reminder was about, "YYYY-MM-DD". */
+    dueOn: text("due_on").notNull(),
+    /** "before" | "due" | "overdue" */
+    kind: text("kind").notNull(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    sentAt: timestamp("sent_at").notNull().defaultNow(),
+  },
+  (table) => ({
+    pk: primaryKey({ name: "debt_reminders_pk", columns: [table.accountId, table.dueOn, table.kind] }),
+    userIdx: index("debt_reminders_user_idx").on(table.userId),
+  }),
+);
 
 export const usersRelations = relations(users, ({ many }) => ({
   accounts: many(accounts),

@@ -17,7 +17,7 @@ import {
   guessDebtKind,
   payoffMonths,
 } from "@/lib/domain/holdings";
-import { listAccounts, type AccountWithBalance } from "@/lib/services/accounts";
+import { listAccounts, loadLedger, type AccountWithBalance, type Ledger } from "@/lib/services/accounts";
 
 const INVEST_NAME = /invest|crypto|bitcoin|okx|binance|stock|mp2|pag-?ibig|uitf|mutual fund|time deposit/i;
 const round2 = (n: number) => Math.round(n * 100) / 100;
@@ -43,12 +43,10 @@ export interface DebtItem {
 }
 
 /** Everything the Debts tab, Investments page and Net worth need, in one pass. */
-export async function getHoldingsSummary(userId: string, today: Date = new Date()) {
-  const [all, txRows, investCats] = await Promise.all([
-    listAccounts(userId),
-    db.query.transactions.findMany({ where: (t, { eq: eqOp }) => eqOp(t.userId, userId) }),
-    convertibleCategories(userId),
-  ]);
+export async function getHoldingsSummary(userId: string, today: Date = new Date(), preloaded?: Ledger) {
+  const [ledger, investCats] = await Promise.all([preloaded ?? loadLedger(userId), convertibleCategories(userId)]);
+  const all = await listAccounts(userId, false, ledger);
+  const txRows = ledger.txRows;
   const typeById = new Map(all.map((a) => [a.id, a.type as string]));
   const txs = txRows.map((t) => ({
     type: t.type,
@@ -102,6 +100,7 @@ export async function getHoldingsSummary(userId: string, today: Date = new Date(
       id: d.id,
       name: d.name,
       type: d.type,
+      debtKind: d.debtKind,
       nextDue: d.nextDue!,
       daysLeft: d.daysLeft!,
       amount: d.monthlyPayment ? Math.min(d.monthlyPayment, d.owed) : d.owed,
@@ -143,12 +142,15 @@ export async function getHoldingsSummary(userId: string, today: Date = new Date(
 export async function recordNetWorthSnapshot(userId: string, accountsList: AccountWithBalance[], today: Date = new Date()) {
   const nw = netWorth(accountsList);
   const month = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}`;
+  // One round trip; the row is only rewritten when a number actually changed
+  // (opening Home again with the same balances writes nothing).
   await db
     .insert(netWorthSnapshots)
     .values({ userId, month, assets: nw.own.toFixed(2), liabilities: nw.owe.toFixed(2), netWorth: nw.net.toFixed(2) })
     .onConflictDoUpdate({
       target: [netWorthSnapshots.userId, netWorthSnapshots.month],
       set: { assets: nw.own.toFixed(2), liabilities: nw.owe.toFixed(2), netWorth: nw.net.toFixed(2), updatedAt: new Date() },
+      setWhere: sql`(${netWorthSnapshots.assets}, ${netWorthSnapshots.liabilities}, ${netWorthSnapshots.netWorth}) is distinct from (excluded.assets, excluded.liabilities, excluded.net_worth)`,
     });
   return nw;
 }

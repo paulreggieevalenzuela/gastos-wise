@@ -64,6 +64,13 @@
       "when": 1797200000000,
       "tag": "0008_debt_kind",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1797300000000,
+      "tag": "0009_reminders",
+      "breakpoints": true
     }
   ]
 }

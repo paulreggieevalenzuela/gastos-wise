@@ -1,6 +1,7 @@
 "use client";
 
 import { Suspense, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { useAccounts } from "@/hooks/use-accounts";
 import { useCategories } from "@/hooks/use-categories";
 import { useBulkDeleteTransactions, useDeleteTransaction, useTransactions } from "@/hooks/use-transactions";
@@ -17,7 +18,7 @@ import { Modal } from "@/components/ui/modal";
 import { EmptyState } from "@/components/ui/empty-state";
 import type { ApiTransaction } from "@/types/api";
 import { ConfirmDialog, type ConfirmRequest } from "@/components/ui/confirm-dialog";
-import { CheckSquare, Layers, Loader2, Plus, Receipt, Search, SearchX, Tags, Trash2, X } from "lucide-react";
+import { CheckSquare, FileUp, Layers, Loader2, Plus, Receipt, Search, SearchX, Tags, Trash2, X } from "lucide-react";
 import { cn, formatMoney, formatRelativeDay } from "@/lib/utils";
 
 const TYPE_FILTERS = [
@@ -175,6 +176,13 @@ function TransactionsPageInner() {
                 <CheckSquare size={15} /> Select
               </Button>
             ))}
+          {!selecting && (
+            <Link href="/transactions/import">
+              <Button variant="secondary" size="sm">
+                <FileUp size={15} /> Import
+              </Button>
+            </Link>
+          )}
           <Button onClick={() => openAddTransaction()} className="hidden sm:inline-flex">
             <Plus size={18} /> Add transaction
           </Button>
@@ -333,7 +341,16 @@ function TransactionsPageInner() {
           icon={Receipt}
           title="No transactions found"
           description="Try a different filter, or add your first transaction."
-          action={<Button onClick={() => openAddTransaction()}>Add transaction</Button>}
+          action={
+            <div className="flex flex-wrap justify-center gap-2">
+              <Button onClick={() => openAddTransaction()}>Add transaction</Button>
+              <Link href="/transactions/import">
+                <Button variant="secondary">
+                  <FileUp size={16} /> Import from a file
+                </Button>
+              </Link>
+            </div>
+          }
         />
       ) : (
         <>

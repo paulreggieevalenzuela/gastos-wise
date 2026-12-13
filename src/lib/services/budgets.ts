@@ -1,4 +1,4 @@
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, gte, inArray, lte } from "drizzle-orm";
 import {
   endOfMonth,
   endOfWeek,
@@ -42,42 +42,51 @@ export async function listBudgetsWithUsage(userId: string, reference: Date = new
     .where(eq(categories.userId, userId));
   const childrenOf = (id: string) => childRows.filter((c) => c.parentId === id).map((c) => c.id);
 
-  const results = await Promise.all(
-    rows.map(async (budget) => {
-      const { start, end } = periodRange(budget.period, reference);
-      const coveredIds = [budget.categoryId, ...childrenOf(budget.categoryId)];
-      const spentRows = await db.query.transactions.findMany({
-        where: (t, { eq: eqOp, and: andOp, gte: gteOp, lte: lteOp }) =>
-          andOp(
-            eqOp(t.userId, userId),
-            inArray(t.categoryId, coveredIds),
-            eqOp(t.type, "EXPENSE"),
-            gteOp(t.transactionDate, start),
-            lteOp(t.transactionDate, end),
-          ),
-      });
-      const spentCents = spentRows.reduce((sum, t) => sum + toCents(t.amount), 0);
-      const usage = calculateBudgetUsage(toCents(budget.amount), spentCents);
-      return {
-        id: budget.id,
-        categoryId: budget.categoryId,
-        category: budget.category,
-        amount: Number(budget.amount),
-        period: budget.period,
-        startDate: budget.startDate,
-        endDate: budget.endDate,
-        periodStart: start,
-        periodEnd: end,
-        spent: fromCents(usage.spentCents),
-        remaining: fromCents(usage.remainingCents),
-        usagePercent: usage.usagePercent,
-        isOverBudget: usage.isOverBudget,
-        isNearLimit: usage.isNearLimit,
-      };
-    }),
-  );
+  if (rows.length === 0) return [];
 
-  return results;
+  // One query for every budget's spending (was one query per budget): read
+  // the expenses across the widest period once, then split them in memory.
+  const ranges = rows.map((b) => periodRange(b.period, reference));
+  const from = new Date(Math.min(...ranges.map((r) => r.start.getTime())));
+  const to = new Date(Math.max(...ranges.map((r) => r.end.getTime())));
+  const allCovered = [...new Set(rows.flatMap((b) => [b.categoryId, ...childrenOf(b.categoryId)]))];
+  const expenseRows = await db
+    .select({ categoryId: transactions.categoryId, amount: transactions.amount, transactionDate: transactions.transactionDate })
+    .from(transactions)
+    .where(
+      and(
+        eq(transactions.userId, userId),
+        eq(transactions.type, "EXPENSE"),
+        inArray(transactions.categoryId, allCovered),
+        gte(transactions.transactionDate, from),
+        lte(transactions.transactionDate, to),
+      ),
+    );
+
+  return rows.map((budget, i) => {
+    const { start, end } = ranges[i]!;
+    const coveredIds = new Set([budget.categoryId, ...childrenOf(budget.categoryId)]);
+    const spentCents = expenseRows
+      .filter((t) => t.categoryId !== null && coveredIds.has(t.categoryId) && t.transactionDate >= start && t.transactionDate <= end)
+      .reduce((sum, t) => sum + toCents(t.amount), 0);
+    const usage = calculateBudgetUsage(toCents(budget.amount), spentCents);
+    return {
+      id: budget.id,
+      categoryId: budget.categoryId,
+      category: budget.category,
+      amount: Number(budget.amount),
+      period: budget.period,
+      startDate: budget.startDate,
+      endDate: budget.endDate,
+      periodStart: start,
+      periodEnd: end,
+      spent: fromCents(usage.spentCents),
+      remaining: fromCents(usage.remainingCents),
+      usagePercent: usage.usagePercent,
+      isOverBudget: usage.isOverBudget,
+      isNearLimit: usage.isNearLimit,
+    };
+  });
 }
 
 export async function createBudget(userId: string, input: CreateBudgetInput) {

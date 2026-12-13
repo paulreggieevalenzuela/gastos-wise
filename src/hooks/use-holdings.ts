@@ -28,7 +28,7 @@ export interface HoldingsSummary {
     paidThisYear: number;
     monthlyTotal: number;
     debtFreeBy: string | null;
-    dueSoon: { id: string; name: string; type: string; nextDue: string; daysLeft: number; amount: number }[];
+    dueSoon: { id: string; name: string; type: string; debtKind: string | null; nextDue: string; daysLeft: number; amount: number }[];
   };
   receivables: { items: { id: string; name: string; amount: number; since: string }[]; total: number };
   investments: {
@@ -69,6 +69,18 @@ export function useConvertInvestments() {
   return useMutation({
     mutationFn: (categoryIds: string[]) =>
       api.post<{ converted: { name: string; moved: number }[] }>("/api/v1/investments/convert", { categoryIds }),
+    onSuccess: () => {
+      invalidateAll(qc);
+      qc.invalidateQueries({ queryKey: ["categories"] });
+    },
+  });
+}
+
+export function useRenewDebt() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, ...body }: { id: string; interest: number; fromAccountId: string | null; newDueDate: string }) =>
+      api.post(`/api/v1/accounts/${id}/renew`, body),
     onSuccess: () => {
       invalidateAll(qc);
       qc.invalidateQueries({ queryKey: ["categories"] });

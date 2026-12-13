@@ -29,7 +29,7 @@ interface SendEmailInput {
  */
 export async function sendEmail({ to, subject, html, text }: SendEmailInput): Promise<{ sent: boolean }> {
   const apiKey = process.env.RESEND_API_KEY;
-  const from = process.env.EMAIL_FROM ?? "Ledger <onboarding@resend.dev>";
+  const from = process.env.EMAIL_FROM ?? "GastosWise <onboarding@resend.dev>";
 
   if (!apiKey) {
     console.warn(

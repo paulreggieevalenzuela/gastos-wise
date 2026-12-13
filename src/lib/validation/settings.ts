@@ -13,6 +13,8 @@ export const updateSettingsSchema = z.object({
   timezone: z.string().trim().min(1).max(60).optional(),
   themeMode: z.enum(THEME_MODES).optional(),
   accentColor: z.union([hexColor, z.enum(LEGACY_ACCENT_COLORS)]).optional(),
+  reminderEmails: z.boolean().optional(),
+  reminderDays: z.number().int().min(1).max(14).optional(),
 });
 
 export type UpdateSettingsInput = z.infer<typeof updateSettingsSchema>;

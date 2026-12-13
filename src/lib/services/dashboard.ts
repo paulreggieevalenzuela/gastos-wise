@@ -1,7 +1,7 @@
 import { savingsWallets } from "@/lib/balance";
 import { differenceInCalendarDays, endOfMonth, format, startOfDay, startOfMonth, subDays, subMonths } from "date-fns";
 import { db } from "@/lib/db/client";
-import { listAccounts } from "@/lib/services/accounts";
+import { listAccounts, loadLedger, type Ledger } from "@/lib/services/accounts";
 import { listBudgetsWithUsage } from "@/lib/services/budgets";
 import {
   calculateCategoryBreakdown,
@@ -30,19 +30,17 @@ function toDomainTransaction(tx: {
   };
 }
 
-export async function getDashboardSummary(userId: string, reference: Date = new Date()) {
+export async function getDashboardSummary(userId: string, reference: Date = new Date(), preloaded?: Ledger) {
   const monthStart = startOfMonth(reference);
   const monthEnd = endOfMonth(reference);
 
-  const [accounts, allTransactions, categoryRows, budgets] = await Promise.all([
-    listAccounts(userId),
-    db.query.transactions.findMany({
-      where: (t, { eq }) => eq(t.userId, userId),
-      orderBy: (t, { desc }) => [desc(t.transactionDate), desc(t.createdAt)],
-    }),
+  const [ledger, categoryRows, budgets] = await Promise.all([
+    preloaded ?? loadLedger(userId),
     db.query.categories.findMany({ where: (c, { eq }) => eq(c.userId, userId) }),
     listBudgetsWithUsage(userId, reference),
   ]);
+  const accounts = await listAccounts(userId, false, ledger);
+  const allTransactions = ledger.txRows;
 
   const categoryById = new Map(categoryRows.map((c) => [c.id, c]));
   const domainTx = allTransactions.map(toDomainTransaction);

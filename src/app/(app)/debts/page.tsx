@@ -3,13 +3,14 @@
 import { Suspense, useMemo, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { AlertTriangle, ChevronLeft, CreditCard, HandCoins, Pencil, Plus } from "lucide-react";
+import { AlertTriangle, ChevronLeft, CreditCard, HandCoins, Pencil, Plus, RefreshCw } from "lucide-react";
 import { useAccounts } from "@/hooks/use-accounts";
 import { useHoldings, type HoldingsDebt } from "@/hooks/use-holdings";
 import { AccountForm, type AccountFormScope } from "@/components/accounts/account-form";
 import { MoveMoneyForm, type MoveMode } from "@/components/holdings/move-money-form";
 import { ProgressRing } from "@/components/holdings/progress-ring";
 import { DebtIcon, debtIconKey } from "@/components/holdings/debt-icon";
+import { RenewForm } from "@/components/holdings/renew-form";
 import { debtKindLabel } from "@/lib/domain/holdings";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -53,6 +54,7 @@ function DebtsInner() {
   const { data: accounts } = useAccounts();
   const byId = useMemo(() => new Map((accounts ?? []).map((a) => [a.id, a])), [accounts]);
 
+  const [renewing, setRenewing] = useState<HoldingsDebt | null>(null);
   const [move, setMove] = useState<{ mode: MoveMode; targetId?: string; amount?: number | null } | null>(null);
   const [adding, setAdding] = useState<AccountFormScope | null>(null);
   const [editing, setEditing] = useState<ApiAccount | null>(null);
@@ -295,6 +297,18 @@ function DebtsInner() {
               >
                 <Pencil size={15} /> Edit
               </Button>
+              {detailDebt.debtKind === "PAWN" && !detailDebt.repeatsMonthly && detailDebt.owed > 0 && (
+                <Button
+                  variant="secondary"
+                  className="col-span-2"
+                  onClick={() => {
+                    setDetail(null);
+                    setRenewing(detailDebt);
+                  }}
+                >
+                  <RefreshCw size={15} /> Renew (pay interest only)
+                </Button>
+              )}
             </div>
           </div>
         )}
@@ -355,6 +369,10 @@ function DebtsInner() {
 
       <Modal open={Boolean(adding)} onClose={() => setAdding(null)} title={adding === "receivable" ? "Someone owes you" : "Add a debt"}>
         {adding && <AccountForm scope={adding} onDone={() => setAdding(null)} />}
+      </Modal>
+
+      <Modal open={Boolean(renewing)} onClose={() => setRenewing(null)} title={renewing ? `Renew ${renewing.name}` : ""}>
+        {renewing && <RenewForm debt={renewing} onDone={() => setRenewing(null)} />}
       </Modal>
 
       <Modal open={Boolean(editing)} onClose={() => setEditing(null)} title="Edit">

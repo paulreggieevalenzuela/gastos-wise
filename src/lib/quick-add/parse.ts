@@ -199,7 +199,7 @@ const CATEGORY_SYNONYMS: [RegExp, string[]][] = [
   [/\b(?:invest|invested|investment|investments|nag-?invest)\b/, ["investment"]],
 ];
 
-function findCategory(
+export function findCategory(
   text: string,
   words: string[],
   categories: QuickAddCategory[],

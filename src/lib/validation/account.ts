@@ -58,6 +58,14 @@ export const valuationSchema = z.object({
   valuedAt: z.coerce.date().optional(),
 });
 
+/** Renew a one-time debt (a pawn ticket): pay the interest, move the due date. */
+export const renewDebtSchema = z.object({
+  interest: money.default(0),
+  fromAccountId: z.string().min(1).nullable().optional(),
+  newDueDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Pick the new due date"),
+  paidOn: z.coerce.date().optional(),
+});
+
 export const convertInvestmentsSchema = z.object({
   categoryIds: z.array(z.string().min(1)).min(1).max(50),
 });

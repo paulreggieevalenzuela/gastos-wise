@@ -11,6 +11,7 @@ import { Picker } from "@/components/ui/picker";
 import { ThemeToggle } from "@/components/theme/theme-toggle";
 import { AccentPicker } from "@/components/theme/accent-picker";
 import { DataSection } from "@/components/settings/data-section";
+import { RemindersSection } from "@/components/settings/reminders-section";
 
 const CURRENCIES = [
   { code: "PHP", name: "Philippine Peso", symbol: "₱" },
@@ -28,6 +29,9 @@ interface MeResponse {
     currency: string;
     themeMode: string;
     accentColor: string;
+    reminderEmails: boolean;
+    reminderDays: number;
+    emailVerified: boolean;
   };
 }
 
@@ -145,6 +149,15 @@ export default function SettingsPage() {
           </p>
         </CardContent>
       </Card>
+
+      {data?.user && (
+        <RemindersSection
+          initialOn={data.user.reminderEmails}
+          initialDays={data.user.reminderDays}
+          email={data.user.email}
+          emailVerified={data.user.emailVerified}
+        />
+      )}
 
       <DataSection username={data?.user.username} />
     </div>

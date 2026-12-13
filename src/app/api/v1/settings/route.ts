@@ -33,6 +33,8 @@ export const PATCH = withErrorHandling(async (request: NextRequest) => {
       timezone: updated.timezone,
       themeMode: updated.themeMode,
       accentColor: updated.accentColor,
+      reminderEmails: updated.reminderEmails,
+      reminderDays: updated.reminderDays,
     },
   });
 });

@@ -23,6 +23,9 @@ export const GET = withErrorHandling(async () => {
       currency: user.currency,
       themeMode: user.themeMode,
       accentColor: user.accentColor,
+      reminderEmails: user.reminderEmails,
+      reminderDays: user.reminderDays,
+      emailVerified: Boolean(user.emailVerifiedAt),
     },
   });
 });
