@@ -220,4 +220,49 @@ describe("parseQuickAdd", () => {
       expect(q("pay bdo gold 6250 gcash")).toMatchObject({ type: "TRANSFER", accountId: "gcash", transferAccountId: "card" });
     });
   });
+
+  describe("savings go into the wallet you name, as a transfer", () => {
+    const withSavings: QuickAddAccount[] = [
+      { id: "cash", name: "Cash", icon: "cash", type: "CASH" },
+      { id: "gcash", name: "GCash", icon: "gcash", type: "EWALLET" },
+      { id: "gsave", name: "GCash GSave", icon: "gcash", type: "SAVINGS" },
+      { id: "bpi", name: "BPI", icon: "bpi", type: "BANK" },
+      { id: "bpisav", name: "BPI Savings", icon: "bpi", type: "SAVINGS" },
+    ];
+    const p2 = (text: string) => parseQuickAdd(text, withSavings, categories, { defaultAccountId: "cash" });
+
+    it("'savings in bpi 5000' → default wallet to the BPI savings wallet", () => {
+      const d = p2("Savings in BPI 5,000 pesos");
+      expect(d).toMatchObject({ type: "TRANSFER", amount: 5000, accountId: "cash", transferAccountId: "bpisav", categoryId: null, complete: true });
+    });
+
+    it("works for e-wallets and Taglish ('ipon 500 gcash')", () => {
+      expect(p2("ipon 500 gcash")).toMatchObject({ type: "TRANSFER", accountId: "cash", transferAccountId: "gsave" });
+      expect(p2("savings in gcash 2000")).toMatchObject({ type: "TRANSFER", transferAccountId: "gsave" });
+    });
+
+    it("uses the wallet after 'from' as the source", () => {
+      expect(p2("1000 savings bpi from gcash")).toMatchObject({ accountId: "gcash", transferAccountId: "bpisav", complete: true });
+    });
+
+    it("a generic 'Savings' wallet doesn't steal the bank you named", () => {
+      // accounts (top of file) has Cash, BDO, GCash, Maya and a wallet named "Savings"
+      expect(parse("savings in bdo 5000")).toMatchObject({ type: "TRANSFER", accountId: "cash", transferAccountId: "bdo" });
+      expect(parse("savings 1000 gcash")).toMatchObject({ type: "TRANSFER", accountId: "cash", transferAccountId: "gcash" });
+    });
+
+    it("'savings 2000' with no bank goes to the Savings wallet", () => {
+      expect(parse("savings 2000")).toMatchObject({ type: "TRANSFER", accountId: "cash", transferAccountId: "savings" });
+    });
+
+    it("'500 from savings to gcash' takes money out of savings", () => {
+      expect(parse("500 from savings to gcash")).toMatchObject({ type: "TRANSFER", accountId: "savings", transferAccountId: "gcash" });
+    });
+
+    it("the Expense/Income switch still wins", () => {
+      const d = parseQuickAdd("savings in bdo 5000", accounts, categories, { defaultAccountId: "cash", forceType: "INCOME" });
+      expect(d.type).toBe("INCOME");
+      expect(d.accountId).toBe("bdo");
+    });
+  });
 });

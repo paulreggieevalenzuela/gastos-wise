@@ -7,7 +7,7 @@ export const metadata = {
 const faqs: { q: string; a: React.ReactNode }[] = [
   {
     q: "What is GastosWise?",
-    a: "A personal finance tracker for everyday Filipino spending. Track income and expenses across GCash, your bank, and cash; set budgets; keep tabs on debts and investments; and see your net worth in one place.",
+    a: "A personal money tracker for individuals. Track income and expenses across GCash, your bank, and cash; set budgets; keep tabs on debts and investments; and see your net worth in one place.",
   },
   {
     q: "Can I try it without signing up?",
@@ -83,8 +83,8 @@ const faqs: { q: string; a: React.ReactNode }[] = [
     ),
   },
   {
-    q: "Is GastosWise free?",
-    a: "Yes, it's a free personal project with no subscriptions or ads.",
+    q: "Is there a cost?",
+    a: "GastosWise is in early access. If paid plans come later, we'll announce them ahead of time.",
   },
   {
     q: "Who do I contact for help?",

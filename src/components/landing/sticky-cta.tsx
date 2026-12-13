@@ -60,7 +60,7 @@ export function StickyCta({ watchId, hideNearId }: { watchId: string; hideNearId
           tabIndex={visible ? undefined : -1}
           className="inline-flex h-12 flex-1 items-center justify-center gap-2 rounded-xl bg-accent text-[15px] font-extrabold text-accent-ink"
         >
-          Get started free
+          Get started
           <ArrowRight size={16} aria-hidden />
         </Link>
       </div>

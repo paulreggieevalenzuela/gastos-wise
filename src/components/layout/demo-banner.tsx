@@ -41,7 +41,7 @@ export function DemoBanner() {
             onClick={() => leave("/register")}
             className="h-9 rounded-lg bg-accent px-3.5 text-sm font-semibold text-accent-ink hover:opacity-90 disabled:opacity-60"
           >
-            Create free account
+            Create your account
           </button>
         </div>
       </div>

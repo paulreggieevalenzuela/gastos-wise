@@ -1,4 +1,4 @@
-import { Gift, Lock, ShieldCheck, Unlink } from "lucide-react";
+import { Lock, ShieldCheck, Smartphone, Unlink } from "lucide-react";
 import { getInstitution } from "@/lib/institutions";
 
 const WORKS_WITH = ["gcash", "maya", "bpi", "bdo", "unionbank", "landbank", "metrobank", "cash"];
@@ -20,9 +20,10 @@ const BADGES = [
     body: "No ads, no tracking cookies, no selling your data.",
   },
   {
-    icon: Gift,
-    title: "Free to use",
-    body: "Every feature, no subscription. Ask us to delete your data anytime.",
+    // Not "offline": there's no service worker yet, so it needs a connection.
+    icon: Smartphone,
+    title: "On your phone, like an app",
+    body: "Add it to your home screen. It opens full screen, ready whenever you pay.",
   },
 ] as const;
 

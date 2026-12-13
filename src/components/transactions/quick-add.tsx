@@ -28,7 +28,7 @@ import { getCategoryIcon } from "@/lib/icons";
 import { parseQuickAdd, type QuickAddDraft } from "@/lib/quick-add/parse";
 import { cn, formatMoney } from "@/lib/utils";
 
-const EXAMPLES = ["245 grab gcash", "jollibee 289 cash", "meralco 2,340 bdo", "sahod 45k bdo"];
+const EXAMPLES = ["245 grab gcash", "jollibee 289 cash", "sahod 45k bdo", "savings 5k bpi"];
 
 // Minimal typing for the Web Speech API (not in every TS DOM lib version).
 interface SpeechRecognitionLike {
@@ -303,7 +303,7 @@ export function QuickAdd({
           </div>
           <p className="mt-3 px-1 text-xs leading-relaxed text-ink-faint">
             Say or type the amount, what it was for, and the wallet. Taglish works too — &ldquo;sahod 45k
-            bdo&rdquo;, &ldquo;kape 150 kahapon&rdquo;, &ldquo;transfer 2k bdo to gcash&rdquo;. Add details by
+            bdo&rdquo;, &ldquo;kape 150 kahapon&rdquo;, &ldquo;transfer 2k bdo to gcash&rdquo;, &ldquo;savings 5k bpi&rdquo;. Add details by
             saying &ldquo;remarks&rdquo; at the end: &ldquo;500 grab gcash remarks going to the office&rdquo;.
           </p>
         </div>

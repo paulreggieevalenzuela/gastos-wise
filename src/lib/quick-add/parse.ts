@@ -28,6 +28,11 @@ export interface QuickAddAccount {
 const PAY_WORDS = /\b(?:bayad|binayad|nagbayad|pay|paid|payment|hulog|hinulugan)\b/;
 const PAID_BACK_WORDS = /\b(?:paid|bayad|nagbayad|binayaran|returned|ibinalik|sinauli|bumalik|received|natanggap|got)\b/;
 const WITHDRAW_WORDS = /\b(?:withdraw|withdrew|cash ?out|sold|sell|binenta|kinuha)\b/;
+/** "savings in bpi 5000", "ipon 500 gcash": moving money into savings (a transfer, never spending). */
+const SAVINGS_WORDS = /\b(?:savings?|save|saved|ipon|mag-?ipon|nag-?ipon|inipon|ipunan|itabi|tinabi|set aside)\b/;
+/** Words that can make up a generic savings wallet's name ("Savings", "My Ipon"). */
+const GENERIC_SAVINGS_NAME_WORDS = new Set(["savings", "saving", "ipon", "my", "account", "acct", "wallet"]);
+const SOURCE_MARKERS = new Set(["from", "galing", "mula", "gamit"]);
 
 export interface QuickAddCategory {
   id: string;
@@ -252,6 +257,66 @@ function findOtherCategory(categories: QuickAddCategory[], type: "INCOME" | "EXP
   return pool.find((c) => !c.parentId) ?? pool[0] ?? null;
 }
 
+function isGenericSavingsName(name: string) {
+  const words = name.toLowerCase().split(/[^a-z]+/).filter(Boolean);
+  return words.length > 0 && words.every((w) => GENERIC_SAVINGS_NAME_WORDS.has(w)) && words.some((w) => w !== "my");
+}
+
+/** The word right before a match: "from" in "from gcash". */
+function wordBefore(text: string, index: number) {
+  return text.slice(0, index).trim().split(/\s+/).pop() ?? "";
+}
+
+/**
+ * Where "savings …" money goes and comes from. Returns null when no wallet
+ * fits as the destination (then the phrase is handled like any other).
+ */
+function savingsTransfer(
+  text: string,
+  hits: AccountHit[],
+  accounts: QuickAddAccount[],
+  defaultAccountId: string | null,
+): { from: string | null; to: string } | null {
+  const byId = (id: string) => accounts.find((a) => a.id === id);
+  const spendable = (a: QuickAddAccount | undefined) =>
+    Boolean(a) && !["LOAN", "INVESTMENT", "RECEIVABLE", "CREDIT_CARD"].includes(a!.type ?? "");
+  // A wallet called just "Savings" matches the word "savings"; it's not a
+  // wallet the person named when they also said "bpi".
+  const named = hits.filter((h) => spendable(byId(h.id)) && !isGenericSavingsName(byId(h.id)!.name));
+  const sourceHit = named.find((h) => SOURCE_MARKERS.has(wordBefore(text, h.index)));
+  const destHit = named.find((h) => h !== sourceHit);
+
+  // "500 from savings to gcash": taking money OUT of a savings wallet.
+  const genericSource = hits.find(
+    (h) => isGenericSavingsName(byId(h.id)?.name ?? "") && SOURCE_MARKERS.has(wordBefore(text, h.index)),
+  );
+  if (genericSource) {
+    if (!destHit) return null;
+    return { from: genericSource.id, to: destHit.id };
+  }
+
+  let to: string | null = null;
+  if (destHit) {
+    const hit = byId(destHit.id)!;
+    // Prefer a Savings-type wallet of the same bank/e-wallet ("BPI Savings", "GCash GSave").
+    const sibling = accounts.find(
+      (a) =>
+        a.type === "SAVINGS" &&
+        a.id !== hit.id &&
+        ((hit.icon && a.icon === hit.icon) || wordRegex(destHit.phrase).test(a.name.toLowerCase())),
+    );
+    to = hit.type === "SAVINGS" ? hit.id : sibling?.id ?? hit.id;
+  } else {
+    const generic = hits.map((h) => byId(h.id)).find((a) => a && isGenericSavingsName(a.name));
+    const savingsTypes = accounts.filter((a) => a.type === "SAVINGS");
+    to = generic?.id ?? (savingsTypes.length === 1 ? savingsTypes[0]!.id : null);
+  }
+  if (!to) return null;
+
+  const from = sourceHit?.id ?? (defaultAccountId && defaultAccountId !== to ? defaultAccountId : null);
+  return { from: from === to ? null : from, to };
+}
+
 export function parseQuickAdd(
   input: string,
   accounts: QuickAddAccount[],
@@ -313,7 +378,12 @@ export function parseQuickAdd(
   );
   const merchant = merchantWords.length ? titleCase(merchantWords.join(" ")) : null;
 
-  let accountId = accountHits[0]?.id ?? options.defaultAccountId ?? null;
+  // A wallet named just "Savings" matches the word "savings"; a bank or
+  // e-wallet the person also named ("savings in bdo") is the one they mean.
+  const nameOf = (id: string) => accounts.find((a) => a.id === id)?.name ?? "";
+  const firstHit =
+    type === "TRANSFER" ? accountHits[0] : accountHits.find((h) => !isGenericSavingsName(nameOf(h.id))) ?? accountHits[0];
+  let accountId = firstHit?.id ?? options.defaultAccountId ?? null;
   let transferAccountId = type === "TRANSFER" ? accountHits[1]?.id ?? null : null;
 
   // Debts, investments and money owed to you: paying, investing, lending and
@@ -345,6 +415,28 @@ export function parseQuickAdd(
       complete,
     };
   }
+  // Savings: "savings in bpi 5000" moves money INTO that wallet's savings.
+  // Destination = the wallet named (its Savings-type sibling if there is
+  // one, e.g. "BPI Savings"); source = the wallet after "from", else the
+  // default wallet. Shown in the preview before it's saved.
+  if (!options.forceType && type !== "TRANSFER" && SAVINGS_WORDS.test(text)) {
+    const savingsDraft = savingsTransfer(text, accountHits, accounts, options.defaultAccountId ?? null);
+    if (savingsDraft) {
+      return {
+        type: "TRANSFER",
+        amount,
+        accountId: savingsDraft.from,
+        transferAccountId: savingsDraft.to,
+        categoryId: null,
+        merchant: null,
+        remarks,
+        categoryIsFallback: false,
+        daysAgo,
+        complete: amount !== null && savingsDraft.from !== null && savingsDraft.to !== null,
+      };
+    }
+  }
+
   // A forced Expense/Income switch on a "transfer" phrase still uses the first wallet only.
 
   const complete =
