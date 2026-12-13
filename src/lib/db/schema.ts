@@ -51,7 +51,7 @@ export const users = pgTable("users", {
   currency: text("currency").notNull().default("PHP"),
   timezone: text("timezone").notNull().default("Asia/Manila"),
   themeMode: text("theme_mode").notNull().default("system"),
-  accentColor: text("accent_color").notNull().default("emerald"),
+  accentColor: text("accent_color").notNull().default("#B7791F"),
   // When the starter Cash wallet + default categories were given to this
   // account (src/lib/services/onboarding.ts). Set once, so anything the
   // person later deletes stays deleted.

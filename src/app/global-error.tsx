@@ -25,12 +25,12 @@ export default function GlobalError({ error, reset }: { error: Error & { digest?
           padding: 24,
           textAlign: "center",
           fontFamily: "system-ui, -apple-system, sans-serif",
-          background: "#F3F6F4",
-          color: "#16201C",
+          background: "#F7F6F5",
+          color: "#252018",
         }}
       >
         <div style={{ fontSize: 20, fontWeight: 800 }}>GastosWise couldn&rsquo;t load</div>
-        <div style={{ fontSize: 14, color: "#5A6B64", maxWidth: 320 }}>
+        <div style={{ fontSize: 14, color: "#68625A", maxWidth: 320 }}>
           Your data is safe. Check your connection and try again.
         </div>
         <button
@@ -40,7 +40,7 @@ export default function GlobalError({ error, reset }: { error: Error & { digest?
             padding: "0 20px",
             borderRadius: 12,
             border: 0,
-            background: "#1F6F54",
+            background: "#A16B1B",
             color: "#fff",
             fontWeight: 600,
             fontSize: 14,

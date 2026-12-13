@@ -14,6 +14,7 @@ import { WalletMiniCard } from "@/components/accounts/wallet-mini-card";
 import { SavingsAlert } from "@/components/dashboard/savings-alert";
 import { GettingStarted } from "@/components/dashboard/getting-started";
 import { getGettingStartedStatus } from "@/lib/services/getting-started";
+import { isDemoSession } from "@/lib/demo";
 import { getHoldingsSummary, recordNetWorthSnapshot } from "@/lib/services/holdings";
 import { MonthTiles } from "@/components/dashboard/month-tiles";
 import { ComingUp } from "@/components/dashboard/coming-up";
@@ -57,7 +58,8 @@ export default async function DashboardPage() {
   // the snapshot are extras: if one fails, Home still loads without it.
   const [summary, gettingStarted, holdings] = await Promise.all([
     getDashboardSummary(userId, new Date(), ledger),
-    optional("getting started", getGettingStartedStatus(userId)),
+    // The demo is already set up (and read-only), so it skips the checklist.
+    isDemoSession(session) ? null : optional("getting started", getGettingStartedStatus(userId)),
     optional("holdings", getHoldingsSummary(userId, new Date(), ledger)),
   ]);
   const nw = netWorth(summary.accounts);

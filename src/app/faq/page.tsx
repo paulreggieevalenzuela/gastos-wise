@@ -7,11 +7,41 @@ export const metadata = {
 const faqs: { q: string; a: React.ReactNode }[] = [
   {
     q: "What is GastosWise?",
-    a: "A personal finance tracker: you log your own income, expenses, accounts, and budgets, and GastosWise organizes and visualizes them for you.",
+    a: "A personal finance tracker for everyday Filipino spending. Track income and expenses across GCash, your bank, and cash; set budgets; keep tabs on debts and investments; and see your net worth in one place.",
+  },
+  {
+    q: "Can I try it without signing up?",
+    a: (
+      <>
+        Yes. <a href="/demo">Try the demo</a> to explore a sample account. It&rsquo;s read-only, so nothing you do
+        there is saved.
+      </>
+    ),
   },
   {
     q: "Is GastosWise connected to my real bank account?",
-    a: "No. There's no bank or payment integration — every transaction, account, and balance in the app is one you've entered yourself.",
+    a: "No. There's no bank or payment integration. Every transaction, account, and balance is one you've entered or imported yourself, and we never ask for your bank login.",
+  },
+  {
+    q: "Can I track loans, credit cards, and pawn tickets?",
+    // Tagalog: "sangla" = pawn loan
+    a: "Yes. Add them under Debts: credit cards, bank and government loans, installments, lending apps, and pawn tickets (sangla). Set a due date and GastosWise shows what's due soon or overdue. Pawn tickets can be renewed in a couple of taps, with the interest logged as an expense.",
+  },
+  {
+    q: "Will GastosWise remind me before a due date?",
+    a: "Yes. We email you before each debt's due date. In Settings you can choose how many days ahead, or turn reminder emails off.",
+  },
+  {
+    q: "Can I import my GCash or bank statements?",
+    a: "Yes. Go to Activity, then Import, and choose a CSV or PDF statement (GCash, Maya, BPI, BDO, or most other CSV files). GastosWise guesses each category, and you review everything before it's saved.",
+  },
+  {
+    q: "Is my PDF statement or its password uploaded?",
+    a: "No. PDF statements are read in your browser, on your device. The file and its password never leave it; only the transactions you choose to import are saved to your account.",
+  },
+  {
+    q: "Can I track investments and my net worth?",
+    a: "Yes. Add stocks, mutual funds or UITFs, MP2, crypto, or time deposits under Investments, and update their value whenever you like. Net worth adds up what you own and subtracts what you owe, month by month.",
   },
   {
     q: "Is my data safe?",
@@ -69,7 +99,7 @@ const faqs: { q: string; a: React.ReactNode }[] = [
 
 export default function FaqPage() {
   return (
-    <LegalPageShell title="Frequently Asked Questions" updated="November 25, 2026">
+    <LegalPageShell title="Frequently Asked Questions" updated="December 13, 2026">
       {faqs.map(({ q, a }) => (
         <div key={q}>
           <h2>{q}</h2>

@@ -6,56 +6,56 @@
 /* Color tokens. Numbers are "R G B" triplets (no commas) so Tailwind  */
 /* can apply alpha via rgb(var(--x) / <alpha-value>).                  */
 /*                                                                     */
-/* These are only the fallback (default emerald) palette. The real     */
+/* These are only the fallback (default amber) palette. The real       */
 /* palette is generated from the user's picked color by buildThemeCss  */
 /* in src/lib/color.ts and rendered as <style id="gw-theme">, which     */
 /* overrides every token below in both light and dark mode.            */
 /* ------------------------------------------------------------------ */
 
 :root {
-  --color-bg: 243 246 244;
-  --color-surface: 253 254 254;
-  --color-surface-raised: 233 238 235;
-  --color-border: 221 228 224;
-  --color-border-strong: 195 202 198;
-  --color-ink: 20 37 30;
-  --color-ink-muted: 87 101 95;
-  --color-ink-faint: 136 148 143;
+  --color-bg: 247 246 245;
+  --color-surface: 254 254 253;
+  --color-surface-raised: 240 238 235;
+  --color-border: 229 226 222;
+  --color-border-strong: 204 200 194;
+  --color-ink: 37 32 24;
+  --color-ink-muted: 104 98 90;
+  --color-ink-faint: 152 146 139;
 
   --color-positive: 22 143 98;
   --color-positive-soft: 214 240 228;
   --color-negative: 214 69 69;
   --color-negative-soft: 250 226 224;
-  --color-warning: 196 128 18;
-  --color-warning-soft: 250 236 208;
+  --color-warning: 208 102 24;
+  --color-warning-soft: 253 233 216;
 
-  --color-accent: 31 111 84;
-  --color-accent-strong: 20 76 57;
+  --color-accent: 161 107 27;
+  --color-accent-strong: 111 72 16;
   --color-accent-ink: 255 255 255;
-  --color-accent-soft: 219 237 230;
+  --color-accent-soft: 245 236 224;
 }
 
 .dark {
-  --color-bg: 13 18 16;
-  --color-surface: 21 29 26;
-  --color-surface-raised: 30 40 36;
-  --color-border: 41 52 47;
-  --color-border-strong: 63 76 70;
-  --color-ink: 236 242 239;
-  --color-ink-muted: 167 181 175;
-  --color-ink-faint: 112 126 120;
+  --color-bg: 19 17 14;
+  --color-surface: 30 27 23;
+  --color-surface-raised: 41 38 33;
+  --color-border: 53 49 44;
+  --color-border-strong: 77 73 65;
+  --color-ink: 242 240 238;
+  --color-ink-muted: 184 180 173;
+  --color-ink-faint: 129 124 115;
 
   --color-positive: 74 205 150;
   --color-positive-soft: 22 48 38;
   --color-negative: 240 120 112;
   --color-negative-soft: 58 30 30;
-  --color-warning: 230 176 82;
-  --color-warning-soft: 56 44 24;
+  --color-warning: 242 146 84;
+  --color-warning-soft: 62 36 22;
 
-  --color-accent: 74 189 150;
-  --color-accent-strong: 31 111 84;
-  --color-accent-ink: 8 17 14;
-  --color-accent-soft: 25 48 40;
+  --color-accent: 222 155 59;
+  --color-accent-strong: 153 101 26;
+  --color-accent-ink: 10 14 12;
+  --color-accent-soft: 60 46 26;
 }
 
 * {
@@ -323,15 +323,6 @@ select.gw-select {
   }
 }
 
-@keyframes lp-marquee {
-  from {
-    transform: translateX(0);
-  }
-  to {
-    transform: translateX(-50%);
-  }
-}
-
 .lp-fade-up {
   animation: lp-fade-up 0.7s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
@@ -347,19 +338,6 @@ select.gw-select {
 .lp-grow-x {
   transform-origin: left;
   animation: lp-grow-x 1.2s cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-
-.lp-marquee {
-  -webkit-mask-image: linear-gradient(to right, transparent, black 10%, black 90%, transparent);
-  mask-image: linear-gradient(to right, transparent, black 10%, black 90%, transparent);
-}
-
-.lp-marquee-track {
-  animation: lp-marquee 45s linear infinite;
-}
-
-.lp-marquee:hover .lp-marquee-track {
-  animation-play-state: paused;
 }
 
 .lp-grid {
@@ -388,8 +366,7 @@ select.gw-select {
   .lp-fade-up,
   .lp-slide-in,
   .lp-float,
-  .lp-grow-x,
-  .lp-marquee-track {
+  .lp-grow-x {
     animation: none !important;
   }
 

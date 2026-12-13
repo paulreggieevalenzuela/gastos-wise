@@ -3,6 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
 import {
   ACCENT_STORAGE_KEY,
+  OLD_THEME_STORAGE_KEYS,
   THEME_CSS_STORAGE_KEY,
   THEME_STYLE_ID,
   applyThemeCss,
@@ -34,7 +35,14 @@ export function AccentProvider({
   const [accent, setAccentState] = useState<string>(resolveAccentHex(initialAccent));
 
   useEffect(() => {
-    if (initialAccent) return;
+    try {
+      for (const key of OLD_THEME_STORAGE_KEYS) window.localStorage.removeItem(key);
+    } catch {
+      // ignore
+    }
+    // Signed in: the account's color wins. The landing page always shows the
+    // default (amber) brand colors, whatever was last used on this device.
+    if (initialAccent || window.location.pathname === "/") return;
     try {
       const stored = window.localStorage.getItem(ACCENT_STORAGE_KEY);
       if (stored) setAccentState(resolveAccentHex(stored));
@@ -44,7 +52,9 @@ export function AccentProvider({
   }, [initialAccent]);
 
   useEffect(() => {
-    applyThemeCss(accent);
+    // The landing page shows the default colors; don't let it replace the
+    // color remembered for this device's sign-in pages.
+    applyThemeCss(accent, { remember: window.location.pathname !== "/" });
   }, [accent]);
 
   const setAccent = useCallback((hex: string) => {
@@ -81,11 +91,12 @@ export function ThemeStyle({ accent }: { accent?: string | null }) {
 }
 
 /**
- * For signed-out pages (landing, login): applies the theme last used on
- * this device before first paint. Must render after <ThemeStyle />.
+ * For signed-out pages (login, register…): applies the theme last used on
+ * this device before first paint. The landing page ("/") always keeps the
+ * default colors. Must render after <ThemeStyle />.
  */
 export function AccentInitScript() {
-  const script = `(function(){try{var el=document.getElementById("${THEME_STYLE_ID}");if(!el||el.getAttribute("data-source")==="user")return;var css=window.localStorage.getItem("${THEME_CSS_STORAGE_KEY}");if(css)el.textContent=css;}catch(e){}})();`;
+  const script = `(function(){try{if(location.pathname==="/")return;var el=document.getElementById("${THEME_STYLE_ID}");if(!el||el.getAttribute("data-source")==="user")return;var css=window.localStorage.getItem("${THEME_CSS_STORAGE_KEY}");if(css)el.textContent=css;}catch(e){}})();`;
   // eslint-disable-next-line react/no-danger
   return <script dangerouslySetInnerHTML={{ __html: script }} />;
 }

@@ -3,7 +3,7 @@
  * Without these, an installed PWA shows a blank black/white screen until the
  * first page arrives. iOS picks the image whose media query matches the
  * device exactly, so each current iPhone size is listed.
- * They use the default green; a custom accent applies once the app loads.
+ * They use the default amber; a custom accent applies once the app loads.
  */
 const IPHONES: [cssWidth: number, cssHeight: number, pixelRatio: number][] = [
   [440, 956, 3],

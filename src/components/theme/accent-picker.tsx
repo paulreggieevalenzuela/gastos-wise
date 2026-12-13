@@ -84,7 +84,7 @@ export function AccentPicker({ onChange }: { onChange?: (hex: string) => void })
           onKeyDown={(e) => {
             if (e.key === "Enter") (e.target as HTMLInputElement).blur();
           }}
-          placeholder="#1F6F54"
+          placeholder="#B7791F"
           maxLength={7}
           spellCheck={false}
           aria-label="Accent color hex code"

@@ -4,16 +4,16 @@ interface EmailContent {
   text: string;
 }
 
-// Hardcoded to the app's light-theme, default-accent (emerald) colors —
+// Hardcoded to the app's light-theme, default-accent (amber) colors —
 // email clients can't read CSS custom properties or the user's chosen
 // theme, so these are plain hex fallbacks rather than the app's tokens.
 const COLORS = {
-  bg: "#f5f5f1",
+  bg: "#f7f6f5",
   surface: "#ffffff",
-  border: "#e2e0d8",
-  ink: "#16241f",
-  inkMuted: "#4b5a54",
-  accent: "#1f6f54",
+  border: "#e5e2de",
+  ink: "#252018",
+  inkMuted: "#68625a",
+  accent: "#a16b1b",
   accentInk: "#ffffff",
 };
 

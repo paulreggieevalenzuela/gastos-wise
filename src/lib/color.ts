@@ -16,13 +16,19 @@
 
 export type Rgb = [number, number, number];
 
-export const DEFAULT_ACCENT_HEX = "#1F6F54";
-export const ACCENT_STORAGE_KEY = "expense-tracker-accent";
-export const THEME_CSS_STORAGE_KEY = "gw-theme-css";
+/** What new users (and signed-out pages) see: a warm, classic amber. */
+export const DEFAULT_ACCENT_HEX = "#B7791F";
+/** The original green — kept for accounts still saved as the old "emerald" preset. */
+const LEGACY_EMERALD_HEX = "#1F6F54";
+// "v2": caches saved before amber became the default (often the old green)
+// are ignored, so signed-out pages start from amber again.
+export const ACCENT_STORAGE_KEY = "gw-accent-v2";
+export const THEME_CSS_STORAGE_KEY = "gw-theme-css-v2";
+export const OLD_THEME_STORAGE_KEYS = ["expense-tracker-accent", "gw-theme-css"];
 export const THEME_STYLE_ID = "gw-theme";
 
 const LEGACY_ACCENT_HEX: Record<string, string> = {
-  emerald: DEFAULT_ACCENT_HEX,
+  emerald: LEGACY_EMERALD_HEX,
   navy: "#2A4C7C",
   plum: "#6C3F63",
   rust: "#8D4428",
@@ -92,6 +98,18 @@ function luminance([r, g, b]: Rgb): number {
   return 0.2126 * linearChannel(r) + 0.7152 * linearChannel(g) + 0.0722 * linearChannel(b);
 }
 
+const contrastWithWhite = (rgb: Rgb) => 1.05 / (luminance(rgb) + 0.05);
+const contrastWith = (a: Rgb, b: Rgb) => {
+  const [x, y] = [luminance(a), luminance(b)];
+  return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
+};
+/** White or near-black text on a button of this color — whichever reads better. */
+function inkOn(accent: Rgb, dark: Rgb): string {
+  return contrastWithWhite(accent) >= 4.5 || contrastWithWhite(accent) >= contrastWith(accent, dark)
+    ? "255 255 255"
+    : triplet(dark);
+}
+
 const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v));
 const triplet = ([r, g, b]: Rgb) => `${r} ${g} ${b}`;
 
@@ -104,8 +122,15 @@ export function buildThemeVars(hex: string, mode: "light" | "dark"): ThemeVars {
   const tint = clamp(s, 0, 1);
 
   if (mode === "light") {
-    const accentL = clamp(l, 0.28, 0.52);
-    const accent = hslToRgb(h, s, accentL);
+    let accentL = clamp(l, 0.28, 0.52);
+    let accent = hslToRgb(h, s, accentL);
+    // Buttons put white text on the accent, and links use it as text: deepen
+    // mid-tone picks (amber, gold, orange) just enough to stay readable
+    // (WCAG AA, 4.5:1). Dark picks are untouched; light picks get dark text.
+    while (luminance(accent) <= 0.42 && contrastWithWhite(accent) < 4.5 && accentL > 0.2) {
+      accentL -= 0.01;
+      accent = hslToRgb(h, s, accentL);
+    }
     return {
       bg: triplet(hslToRgb(h, 0.22 * tint, 0.965)),
       surface: triplet(hslToRgb(h, 0.3 * tint, 0.995)),
@@ -118,7 +143,7 @@ export function buildThemeVars(hex: string, mode: "light" | "dark"): ThemeVars {
       accent: triplet(accent),
       "accent-strong": triplet(hslToRgb(h, clamp(s * 1.05, 0, 1), clamp(accentL - 0.12, 0.12, 0.4))),
       "accent-soft": triplet(hslToRgb(h, clamp(s * 0.7, 0, 0.8), 0.92)),
-      "accent-ink": luminance(accent) > 0.42 ? "20 24 22" : "255 255 255",
+      "accent-ink": inkOn(accent, [20, 24, 22]),
     };
   }
 
@@ -136,7 +161,7 @@ export function buildThemeVars(hex: string, mode: "light" | "dark"): ThemeVars {
     accent: triplet(accent),
     "accent-strong": triplet(hslToRgb(h, clamp(s, 0, 0.85), clamp(accentL - 0.2, 0.25, 0.5))),
     "accent-soft": triplet(hslToRgb(h, clamp(s * 0.55, 0, 0.6), 0.17)),
-    "accent-ink": luminance(accent) > 0.42 ? "10 14 12" : "255 255 255",
+    "accent-ink": inkOn(accent, [10, 14, 12]),
   };
 }
 
@@ -159,7 +184,7 @@ export function buildThemeCss(hex: string): string {
 }
 
 /** Swaps the live theme <style> and remembers it for a flash-free next load. */
-export function applyThemeCss(hex: string) {
+export function applyThemeCss(hex: string, { remember = true }: { remember?: boolean } = {}) {
   const css = buildThemeCss(hex);
   let el = document.getElementById(THEME_STYLE_ID) as HTMLStyleElement | null;
   if (!el) {
@@ -168,6 +193,7 @@ export function applyThemeCss(hex: string) {
     document.head.appendChild(el);
   }
   el.textContent = css;
+  if (!remember) return;
   try {
     window.localStorage.setItem(THEME_CSS_STORAGE_KEY, css);
   } catch {
@@ -177,6 +203,7 @@ export function applyThemeCss(hex: string) {
 
 /** A handful of good-looking defaults shown as quick picks alongside the raw color input. */
 export const ACCENT_QUICK_PICKS = [
+  { label: "Amber", hex: "#B7791F" },
   { label: "Emerald", hex: "#1F6F54" },
   { label: "Indigo", hex: "#4B4FA3" },
   { label: "Ocean", hex: "#1D6FA3" },
@@ -184,5 +211,4 @@ export const ACCENT_QUICK_PICKS = [
   { label: "Plum", hex: "#6C3F63" },
   { label: "Rose", hex: "#B23A5B" },
   { label: "Rust", hex: "#8D4428" },
-  { label: "Amber", hex: "#B7791F" },
 ] as const;

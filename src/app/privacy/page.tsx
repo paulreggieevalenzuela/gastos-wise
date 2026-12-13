@@ -6,7 +6,7 @@ export const metadata = {
 
 export default function PrivacyPage() {
   return (
-    <LegalPageShell title="Privacy Policy" updated="December 1, 2026">
+    <LegalPageShell title="Privacy Policy" updated="December 13, 2026">
       <p>
         GastosWise (&ldquo;we&rdquo;, &ldquo;us&rdquo;) is a personal finance
         and expense-tracking app. This policy explains what information we
@@ -18,10 +18,11 @@ export default function PrivacyPage() {
       <ul>
         <li>Your username, email address, and a securely hashed password (we never store your password in plain text).</li>
         <li>
-          The financial data you choose to enter yourself — accounts,
-          transactions, categories, and budgets. GastosWise does not connect
-          to your bank or any payment provider; every figure in the app is
-          one you typed in.
+          The financial data you choose to enter or import yourself —
+          accounts, transactions, categories, budgets, debts, and
+          investments. GastosWise does not connect to your bank or any
+          payment provider; every figure in the app is one you typed in or
+          imported.
         </li>
         <li>Basic preferences, like your chosen currency, timezone, and theme.</li>
       </ul>
@@ -34,11 +35,23 @@ export default function PrivacyPage() {
         advertising, and we don&rsquo;t sell or rent it to anyone.
       </p>
 
+      <h2>Statement imports</h2>
+      <p>
+        When you import a PDF statement, the file is read in your browser, on
+        your device. The PDF and its password are never uploaded or stored.
+        The transactions found in it (date, description, and amount) are sent
+        to GastosWise to suggest categories, and only the ones you review and
+        choose to import are saved to your account. CSV files work the same
+        way.
+      </p>
+
       <h2>Emails we send</h2>
       <p>
         We use a third-party email delivery service (Resend) to send
         transactional emails only: confirming your email address when you
-        register, and password-reset links when you request one. We don&rsquo;t
+        register, password-reset links when you request one, and reminders
+        before a debt you&rsquo;ve added is due. You can turn reminder emails off,
+        or choose how many days ahead they arrive, in Settings. We don&rsquo;t
         send marketing or newsletter email.
       </p>
 
