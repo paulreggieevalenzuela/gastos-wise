@@ -1,5 +1,6 @@
 import { jwtVerify } from "jose";
 import { NextRequest, NextResponse } from "next/server";
+import { DEMO_READ_ONLY_MESSAGE, demoMayRequest, isDemoSession } from "@/lib/demo";
 
 const SESSION_COOKIE = "expense_tracker_session";
 
@@ -14,6 +15,8 @@ const PUBLIC_PATHS = [
   "/faq",
   "/privacy",
   "/terms",
+  // Signs visitors in to the read-only demo account.
+  "/demo",
   "/api/auth/login",
   "/api/auth/register",
   "/api/auth/verify-email",
@@ -29,14 +32,15 @@ function getSecretKey() {
   return new TextEncoder().encode(secret);
 }
 
-async function hasValidSession(request: NextRequest): Promise<boolean> {
+/** The verified session payload, or null when there's no valid session. */
+async function readSession(request: NextRequest): Promise<Record<string, unknown> | null> {
   const token = request.cookies.get(SESSION_COOKIE)?.value;
-  if (!token) return false;
+  if (!token) return null;
   try {
-    await jwtVerify(token, getSecretKey());
-    return true;
+    const { payload } = await jwtVerify(token, getSecretKey());
+    return payload as Record<string, unknown>;
   } catch {
-    return false;
+    return null;
   }
 }
 
@@ -48,7 +52,13 @@ export async function middleware(request: NextRequest) {
     return NextResponse.next();
   }
 
-  const authed = await hasValidSession(request);
+  const session = await readSession(request);
+  const authed = session !== null;
+
+  // The demo account is read-only: refuse every change it tries to make.
+  if (isDemoSession(session) && pathname.startsWith("/api") && !demoMayRequest(request.method, pathname)) {
+    return NextResponse.json({ error: DEMO_READ_ONLY_MESSAGE, code: "demo_read_only" }, { status: 403 });
+  }
 
   const isGuestOnly = GUEST_ONLY_PATHS.some((p) => pathname === p || pathname.startsWith(`${p}/`));
   if (authed && isGuestOnly) {

@@ -31,9 +31,36 @@ const manropeExt = localFont({
   preload: false,
 });
 
+function siteUrl(): URL {
+  try {
+    return new URL(process.env.APP_URL || "https://gastoswise.app");
+  } catch {
+    return new URL("https://gastoswise.app");
+  }
+}
+
+const SITE_TITLE = "GastosWise — Track spending, debts & net worth";
+const SITE_DESCRIPTION =
+  "Track spending, debts, and investments across GCash, your bank, and your wallet. Budgets, due-date reminders, and statement import. Free, with no bank linking.";
+
 export const metadata: Metadata = {
-  title: "GastosWise — Personal Finance",
-  description: "A personal expense and finance tracker.",
+  metadataBase: siteUrl(),
+  title: SITE_TITLE,
+  description: SITE_DESCRIPTION,
+  applicationName: "GastosWise",
+  openGraph: {
+    type: "website",
+    siteName: "GastosWise",
+    title: SITE_TITLE,
+    description: SITE_DESCRIPTION,
+    url: "/",
+    locale: "en_PH",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: SITE_TITLE,
+    description: SITE_DESCRIPTION,
+  },
   manifest: "/manifest.webmanifest",
   appleWebApp: {
     capable: true,
@@ -48,8 +75,8 @@ export const viewport: Viewport = {
   initialScale: 1,
   viewportFit: "cover",
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#F3F6F4" },
-    { media: "(prefers-color-scheme: dark)", color: "#0D1210" },
+    { media: "(prefers-color-scheme: light)", color: "#F7F6F5" },
+    { media: "(prefers-color-scheme: dark)", color: "#13110E" },
   ],
 };
 

@@ -1,5 +1,5 @@
 import "server-only";
-import { and, eq, inArray, isNotNull, or } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, ne, or } from "drizzle-orm";
 import { db } from "@/lib/db/client";
 import { accounts, debtReminders, users } from "@/lib/db/schema";
 import { debtKindLabel, guessDebtKind, isDebt } from "@/lib/domain/holdings";
@@ -8,6 +8,7 @@ import { debtReminderTemplate } from "@/lib/email/templates";
 import { sendEmail } from "@/lib/email/client";
 import { listAccounts } from "@/lib/services/accounts";
 import { formatMoney } from "@/lib/utils";
+import { DEMO_USERNAME } from "@/lib/demo";
 
 function appUrl() {
   return (process.env.APP_URL ?? "http://localhost:3000").replace(/\/$/, "");
@@ -69,6 +70,7 @@ export async function runDebtReminders(now: Date = new Date()) {
         inArray(users.id, candidates.map((c) => c.userId)),
         eq(users.reminderEmails, true),
         isNotNull(users.emailVerifiedAt),
+        ne(users.username, DEMO_USERNAME),
       ),
     );
 

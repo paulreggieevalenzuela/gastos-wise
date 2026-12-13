@@ -9,6 +9,8 @@ export interface SessionPayload {
   userId: string;
   email: string;
   name: string;
+  /** Set for the read-only "Try the demo" account (see lib/demo.ts). */
+  demo?: boolean;
   [key: string]: unknown;
 }
 

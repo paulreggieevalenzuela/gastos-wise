@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { runDebtReminders } from "@/lib/services/reminders";
+import { refreshDemoIfStale } from "@/lib/services/demo";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -15,5 +16,10 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
   const result = await runDebtReminders();
-  return NextResponse.json(result);
+  // Rebuild the demo's sample data so its due dates stay current. Never fails the job.
+  const demoRefreshed = await refreshDemoIfStale().catch((err) => {
+    console.error("[cron] demo refresh failed", err);
+    return false;
+  });
+  return NextResponse.json({ ...result, demoRefreshed });
 }
