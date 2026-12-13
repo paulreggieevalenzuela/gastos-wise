@@ -17,11 +17,15 @@ export const GET = withErrorHandling(async () => {
   return NextResponse.json({
     user: {
       id: user.id,
+      username: user.username,
       email: user.email,
       name: user.name,
       currency: user.currency,
       themeMode: user.themeMode,
       accentColor: user.accentColor,
+      reminderEmails: user.reminderEmails,
+      reminderDays: user.reminderDays,
+      emailVerified: Boolean(user.emailVerifiedAt),
     },
   });
 });

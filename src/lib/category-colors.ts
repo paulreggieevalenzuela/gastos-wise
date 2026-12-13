@@ -16,12 +16,34 @@ export const CATEGORY_COLOR_CLASSES: Record<string, { bg: string; text: string; 
 
 const DEFAULT_COLOR_CLASSES = CATEGORY_COLOR_CLASSES.slate!;
 
-export function getCategoryColorClasses(color: string | null | undefined): {
+const HEX = /^#[0-9a-f]{6}$/i;
+
+/** A custom color from the picker (e.g. "#F7931A") rather than a preset name. */
+export function isCustomCategoryColor(color: string | null | undefined): color is string {
+  return Boolean(color && HEX.test(color));
+}
+
+export interface CategoryColorClasses {
   bg: string;
   text: string;
   dot: string;
-} {
+  /**
+   * Custom colors only: sets `--cat` for the gw-cat-* classes (globals.css).
+   * Put it on the element that has `bg` or `dot`.
+   */
+  style?: React.CSSProperties;
+}
+
+export function getCategoryColorClasses(color: string | null | undefined): CategoryColorClasses {
   if (!color) return DEFAULT_COLOR_CLASSES;
+  if (isCustomCategoryColor(color)) {
+    return {
+      bg: "gw-cat-bg",
+      text: "gw-cat-text",
+      dot: "gw-cat-dot",
+      style: { ["--cat" as string]: color },
+    };
+  }
   return CATEGORY_COLOR_CLASSES[color] ?? DEFAULT_COLOR_CLASSES;
 }
 

@@ -8,8 +8,18 @@ import type { AccountType, BudgetPeriod, CategoryType, TransactionType } from "@
 export interface AccountFormPayload {
   name: string;
   type: AccountType;
+  icon?: string | null;
   initialBalance: number;
   currency?: string;
+  includeInSavings?: boolean;
+  originalAmount?: number | null;
+  monthlyPayment?: number | null;
+  interestRate?: number | null;
+  dueDay?: number | null;
+  investmentKind?: string | null;
+  debtKind?: string | null;
+  maturityDate?: string | null;
+  linkedAccountId?: string | null;
 }
 
 export interface CategoryFormPayload {

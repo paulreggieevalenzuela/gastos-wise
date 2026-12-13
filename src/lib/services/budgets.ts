@@ -1,4 +1,4 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, gte, inArray, lte } from "drizzle-orm";
 import {
   endOfMonth,
   endOfWeek,
@@ -8,7 +8,7 @@ import {
   startOfYear,
 } from "date-fns";
 import { db } from "@/lib/db/client";
-import { budgets, transactions } from "@/lib/db/schema";
+import { budgets, categories, transactions } from "@/lib/db/schema";
 import { calculateBudgetUsage } from "@/lib/domain/budget";
 import { fromCents, toCents } from "@/lib/domain/money";
 import { NotFoundError } from "@/lib/api/handler";
@@ -34,41 +34,59 @@ export async function listBudgetsWithUsage(userId: string, reference: Date = new
     orderBy: (b, { asc }) => [asc(b.createdAt)],
   });
 
-  const results = await Promise.all(
-    rows.map(async (budget) => {
-      const { start, end } = periodRange(budget.period, reference);
-      const spentRows = await db.query.transactions.findMany({
-        where: (t, { eq: eqOp, and: andOp, gte: gteOp, lte: lteOp }) =>
-          andOp(
-            eqOp(t.userId, userId),
-            eqOp(t.categoryId, budget.categoryId),
-            eqOp(t.type, "EXPENSE"),
-            gteOp(t.transactionDate, start),
-            lteOp(t.transactionDate, end),
-          ),
-      });
-      const spentCents = spentRows.reduce((sum, t) => sum + toCents(t.amount), 0);
-      const usage = calculateBudgetUsage(toCents(budget.amount), spentCents);
-      return {
-        id: budget.id,
-        categoryId: budget.categoryId,
-        category: budget.category,
-        amount: Number(budget.amount),
-        period: budget.period,
-        startDate: budget.startDate,
-        endDate: budget.endDate,
-        periodStart: start,
-        periodEnd: end,
-        spent: fromCents(usage.spentCents),
-        remaining: fromCents(usage.remainingCents),
-        usagePercent: usage.usagePercent,
-        isOverBudget: usage.isOverBudget,
-        isNearLimit: usage.isNearLimit,
-      };
-    }),
-  );
+  // A budget on a parent ("Food & Dining", "Investments") covers its
+  // subcategories too — spending on Groceries counts toward Food & Dining.
+  const childRows = await db
+    .select({ id: categories.id, parentId: categories.parentId })
+    .from(categories)
+    .where(eq(categories.userId, userId));
+  const childrenOf = (id: string) => childRows.filter((c) => c.parentId === id).map((c) => c.id);
 
-  return results;
+  if (rows.length === 0) return [];
+
+  // One query for every budget's spending (was one query per budget): read
+  // the expenses across the widest period once, then split them in memory.
+  const ranges = rows.map((b) => periodRange(b.period, reference));
+  const from = new Date(Math.min(...ranges.map((r) => r.start.getTime())));
+  const to = new Date(Math.max(...ranges.map((r) => r.end.getTime())));
+  const allCovered = [...new Set(rows.flatMap((b) => [b.categoryId, ...childrenOf(b.categoryId)]))];
+  const expenseRows = await db
+    .select({ categoryId: transactions.categoryId, amount: transactions.amount, transactionDate: transactions.transactionDate })
+    .from(transactions)
+    .where(
+      and(
+        eq(transactions.userId, userId),
+        eq(transactions.type, "EXPENSE"),
+        inArray(transactions.categoryId, allCovered),
+        gte(transactions.transactionDate, from),
+        lte(transactions.transactionDate, to),
+      ),
+    );
+
+  return rows.map((budget, i) => {
+    const { start, end } = ranges[i]!;
+    const coveredIds = new Set([budget.categoryId, ...childrenOf(budget.categoryId)]);
+    const spentCents = expenseRows
+      .filter((t) => t.categoryId !== null && coveredIds.has(t.categoryId) && t.transactionDate >= start && t.transactionDate <= end)
+      .reduce((sum, t) => sum + toCents(t.amount), 0);
+    const usage = calculateBudgetUsage(toCents(budget.amount), spentCents);
+    return {
+      id: budget.id,
+      categoryId: budget.categoryId,
+      category: budget.category,
+      amount: Number(budget.amount),
+      period: budget.period,
+      startDate: budget.startDate,
+      endDate: budget.endDate,
+      periodStart: start,
+      periodEnd: end,
+      spent: fromCents(usage.spentCents),
+      remaining: fromCents(usage.remainingCents),
+      usagePercent: usage.usagePercent,
+      isOverBudget: usage.isOverBudget,
+      isNearLimit: usage.isNearLimit,
+    };
+  });
 }
 
 export async function createBudget(userId: string, input: CreateBudgetInput) {

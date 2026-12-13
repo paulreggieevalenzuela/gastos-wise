@@ -6,6 +6,7 @@ import {
   integer,
   pgEnum,
   pgTable,
+  primaryKey,
   text,
   timestamp,
 } from "drizzle-orm/pg-core";
@@ -28,6 +29,10 @@ export const accountTypeEnum = pgEnum("account_type", [
   "SAVINGS",
   "CREDIT_CARD",
   "OTHER",
+  // Not spendable wallets — tracked for Debts, Investments and Net worth.
+  "LOAN",
+  "INVESTMENT",
+  "RECEIVABLE",
 ]);
 
 export const transactionTypeEnum = pgEnum("transaction_type", ["INCOME", "EXPENSE", "TRANSFER"]);
@@ -47,6 +52,13 @@ export const users = pgTable("users", {
   timezone: text("timezone").notNull().default("Asia/Manila"),
   themeMode: text("theme_mode").notNull().default("system"),
   accentColor: text("accent_color").notNull().default("emerald"),
+  // When the starter Cash wallet + default categories were given to this
+  // account (src/lib/services/onboarding.ts). Set once, so anything the
+  // person later deletes stays deleted.
+  starterDataAppliedAt: timestamp("starter_data_applied_at"),
+  // Email before a debt is due (sangla, loans, cards): on/off and how many days ahead.
+  reminderEmails: boolean("reminder_emails").notNull().default(true),
+  reminderDays: integer("reminder_days").notNull().default(3),
   createdAt: timestamp("created_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 });
@@ -97,9 +109,27 @@ export const accounts = pgTable(
       .references(() => users.id, { onDelete: "cascade" }),
     name: text("name").notNull(),
     type: accountTypeEnum("type").notNull(),
+    // Institution preset key (e.g. "bdo", "gcash") -- see src/lib/institutions.ts.
+    // Null for freeform/custom accounts with no matching preset.
+    icon: text("icon"),
     currency: text("currency").notNull().default("PHP"),
     initialBalance: decimal("initial_balance", { precision: 14, scale: 2 }).notNull().default("0"),
     isActive: boolean("is_active").notNull().default(true),
+    // Counted in Savings (the dashboard total). Off for money that isn't for
+    // spending — an emergency fund, crypto, investments.
+    includeInSavings: boolean("include_in_savings").notNull().default(true),
+    // Debts (LOAN, CREDIT_CARD): the amount borrowed, the usual monthly
+    // payment, the yearly interest rate (%), and the day of the month it's due.
+    originalAmount: decimal("original_amount", { precision: 14, scale: 2 }),
+    monthlyPayment: decimal("monthly_payment", { precision: 14, scale: 2 }),
+    interestRate: decimal("interest_rate", { precision: 6, scale: 3 }),
+    dueDay: integer("due_day"),
+    // Investments: what kind (STOCKS, CRYPTO, MP2, FUND, TIME_DEPOSIT, OTHER)
+    // and, for MP2 / time deposits, when it matures (interestRate = its rate).
+    investmentKind: text("investment_kind"),
+    maturityDate: timestamp("maturity_date"),
+    /** LOAN only: BANK, GOVERNMENT, PAWN, INSTALLMENT, LENDING_APP, PERSONAL, OTHER. */
+    debtKind: text("debt_kind"),
     sortOrder: integer("sort_order").notNull().default(0),
     createdAt: timestamp("created_at").notNull().defaultNow(),
     updatedAt: timestamp("updated_at").notNull().defaultNow(),
@@ -214,7 +244,88 @@ export const recurringTransactions = pgTable(
   }),
 );
 
+/**
+ * What an investment was worth on a day ("Update value"). The current value
+ * is the latest valuation plus money moved in/out since — so a value change
+ * never counts as income or spending.
+ */
+export const accountValuations = pgTable(
+  "account_valuations",
+  {
+    id: text("id").primaryKey().$defaultFn(createId),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    accountId: text("account_id")
+      .notNull()
+      .references(() => accounts.id, { onDelete: "cascade" }),
+    value: decimal("value", { precision: 14, scale: 2 }).notNull(),
+    valuedAt: timestamp("valued_at").notNull().defaultNow(),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (table) => ({
+    accountIdx: index("account_valuations_account_idx").on(table.accountId, table.valuedAt),
+  }),
+);
+
+/** Net worth at the end of each month (kept current during the month), for the history chart. */
+export const netWorthSnapshots = pgTable(
+  "net_worth_snapshots",
+  {
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    month: text("month").notNull(), // "2026-12"
+    assets: decimal("assets", { precision: 14, scale: 2 }).notNull(),
+    liabilities: decimal("liabilities", { precision: 14, scale: 2 }).notNull(),
+    netWorth: decimal("net_worth", { precision: 14, scale: 2 }).notNull(),
+    updatedAt: timestamp("updated_at").notNull().defaultNow(),
+  },
+  (table) => ({
+    pk: primaryKey({ columns: [table.userId, table.month] }),
+  }),
+);
+
+/**
+ * Fixed-window counters for abuse protection (login attempts, sign-ups,
+ * reset emails). Stored in Postgres so limits hold across serverless
+ * instances without needing Redis. Rows expire by `reset_at`.
+ */
+export const rateLimits = pgTable(
+  "rate_limits",
+  {
+    key: text("key").primaryKey(),
+    count: integer("count").notNull(),
+    resetAt: timestamp("reset_at").notNull(),
+  },
+  (table) => ({
+    resetAtIdx: index("rate_limits_reset_at_idx").on(table.resetAt),
+  }),
+);
+
 // -- Relations (used by db.query.* for convenient nested reads) --------
+
+/** One row per reminder email already sent, so the daily job never repeats one. */
+export const debtReminders = pgTable(
+  "debt_reminders",
+  {
+    accountId: text("account_id")
+      .notNull()
+      .references(() => accounts.id, { onDelete: "cascade" }),
+    /** The due date the reminder was about, "YYYY-MM-DD". */
+    dueOn: text("due_on").notNull(),
+    /** "before" | "due" | "overdue" */
+    kind: text("kind").notNull(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    sentAt: timestamp("sent_at").notNull().defaultNow(),
+  },
+  (table) => ({
+    pk: primaryKey({ name: "debt_reminders_pk", columns: [table.accountId, table.dueOn, table.kind] }),
+    userIdx: index("debt_reminders_user_idx").on(table.userId),
+  }),
+);
 
 export const usersRelations = relations(users, ({ many }) => ({
   accounts: many(accounts),
