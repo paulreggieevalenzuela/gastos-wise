@@ -41,7 +41,7 @@ function siteUrl(): URL {
 
 const SITE_TITLE = "GastosWise — Track spending, debts & net worth";
 const SITE_DESCRIPTION =
-  "Track spending, debts, and investments across GCash, your bank, and your wallet. Budgets, due-date reminders, and statement import. Free, with no bank linking.";
+  "Track spending, debts, and investments across GCash, your bank, and your wallet. Budgets, due-date reminders, and statement import, with no bank linking.";
 
 export const metadata: Metadata = {
   metadataBase: siteUrl(),

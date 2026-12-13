@@ -7,7 +7,7 @@ export const DEMO_EMAIL = "demo@gastoswise.app";
 export const DEMO_NAME = "Demo";
 
 export const DEMO_READ_ONLY_MESSAGE =
-  "This is a demo with sample data, so changes aren't saved. Create a free account to track your own money.";
+  "This is a demo with sample data, so changes aren't saved. Create an account to track your own money.";
 
 /** True for sessions started from /demo. */
 export function isDemoSession(payload: object | null | undefined): boolean {

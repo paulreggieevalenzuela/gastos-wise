@@ -88,7 +88,7 @@ export default async function RootPage({ searchParams }: { searchParams: { demo?
               <span className="absolute inline-flex h-full w-full rounded-full bg-accent opacity-60 motion-safe:animate-ping" />
               <span className="relative inline-flex h-2 w-2 rounded-full bg-accent" />
             </span>
-            Made for everyday Filipino spending
+            For your own spending, bills &amp; debts
           </div>
 
           <h1
@@ -120,7 +120,7 @@ export default async function RootPage({ searchParams }: { searchParams: { demo?
             style={{ animationDelay: "400ms" }}
           >
             <Link href="/register" className={primaryBtn}>
-              Get started free
+              Get started
               <ArrowRight size={16} className="transition-transform group-hover:translate-x-0.5" aria-hidden />
             </Link>
             {/* A plain link: /demo signs you in, so it must never be prefetched. */}
@@ -136,7 +136,7 @@ export default async function RootPage({ searchParams }: { searchParams: { demo?
             </p>
           ) : (
             <p className="lp-fade-up mt-5 text-[13px] text-ink-muted" style={{ animationDelay: "500ms" }}>
-              Free · No bank linking · No sign-up needed for the demo
+              No bank linking · No sign-up needed for the demo
             </p>
           )}
         </div>
@@ -191,7 +191,7 @@ export default async function RootPage({ searchParams }: { searchParams: { demo?
               Know where every peso goes.
             </h2>
             <p className="relative mx-auto mt-3 max-w-md text-sm opacity-85 sm:text-base">
-              Set up your first account in under a minute. It&rsquo;s free.
+              Set up your first account in under a minute.
             </p>
             <div className="relative mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
               <Link
